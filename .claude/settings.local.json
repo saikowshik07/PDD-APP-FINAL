@@ -1,0 +1,25 @@
+{
+  "permissions": {
+    "allow": [
+      "PowerShell(New-Item *)",
+      "PowerShell(node -e \"console.log\\(require\\('crypto'\\).randomBytes\\(64\\).toString\\('hex'\\)\\)\")",
+      "PowerShell(Get-ChildItem \"C:\\\\Users\\\\USER\\\\Desktop\\\\PDD\\\\backend\" -File | Select-Object Name, Length; Write-Host \"---\"; \\(Get-Content \"C:\\\\Users\\\\USER\\\\Desktop\\\\PDD\\\\backend\\\\server.js\" | Measure-Object -Line\\).Lines)",
+      "PowerShell(cd \"C:\\\\Users\\\\USER\\\\Desktop\\\\PDD\"; $env:JWT_SECRET = \"abcdefghijklmnopqrstuvwxyz1234567890abcdefghijklmnopqrstuvwxyz12\"; $env:PORT = \"5099\"; $proc = Start-Process -FilePath \"node\" -ArgumentList \"backend/server.js\" -PassThru -NoNewWindow; Start-Sleep -Seconds 2; try { $r = Invoke-RestMethod -Uri \"http://localhost:5099/api/health\" -Method GET -TimeoutSec 5; Write-Host \"Health: $\\($r | ConvertTo-Json -Compress\\)\" } catch { Write-Host \"ERROR: $_\" }; $proc.Kill\\(\\); Write-Host \"Server stopped\")",
+      "PowerShell(Start-Process \"http://localhost:5173\")",
+      "PowerShell(Get-Process *)",
+      "PowerShell(Stop-Process *)",
+      "PowerShell($secret = node -e \"console.log\\(require\\('crypto'\\).randomBytes\\(64\\).toString\\('hex'\\)\\)\"; Write-Host \"Generated: $secret\")",
+      "PowerShell(Set-Content *)",
+      "PowerShell($body = '{\"name\":\"Test User\",\"email\":\"test@example.com\",\"password\":\"Test1234\",\"user_type\":\"public_user\"}'; $resp = Invoke-WebRequest -Uri \"http://localhost:5000/api/auth/register\" -Method POST -Body $body -ContentType \"application/json\" -UseBasicParsing; $resp.StatusCode; $resp.Content | ConvertFrom-Json | Select-Object message, @{n='token_present';e={$_.token -ne $null}}, @{n='user_email';e={$_.user.email}})",
+      "PowerShell(Receive-Job *)",
+      "PowerShell(Get-Job *)",
+      "PowerShell($body = '{\"name\":\"Test User\",\"email\":\"testuser@example.com\",\"password\":\"Test1234\",\"user_type\":\"public_user\"}'; try { $resp = Invoke-WebRequest -Uri \"http://localhost:5000/api/auth/register\" -Method POST -Body $body -ContentType \"application/json\" -UseBasicParsing; $resp.StatusCode; $resp.Content } catch { $_.Exception.Response.StatusCode; $_.Exception.Response.GetResponseStream\\(\\) | ForEach-Object { $reader = New-Object System.IO.StreamReader\\($_\\); $reader.ReadToEnd\\(\\) } })",
+      "PowerShell(Test-NetConnection *)",
+      "PowerShell($body = '{\"email\":\"testuser@signvision.ai\",\"password\":\"Test1234\"}'; $resp = Invoke-RestMethod -Uri \"http://localhost:5000/api/auth/login\" -Method POST -Body $body -ContentType \"application/json\"; Write-Host \"Login: $\\($resp.message\\)\"; $token = $resp.token; $headers = @{\"Authorization\" = \"Bearer $token\"}; $profile = Invoke-RestMethod -Uri \"http://localhost:5000/api/users/profile\" -Headers $headers; Write-Host \"Profile: $\\($profile.name\\) \\($\\($profile.email\\)\\)\")",
+      "PowerShell($url = \"https://opnofribctbxxkthaxwt.supabase.co/rest/v1/users?limit=0\"; $key = \"eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9wbm9mcmliY3RieHhrdGhheHd0Iiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc4MTU4Mjg1NiwiZXhwIjoyMDk3MTU4ODU2fQ.DWTL4ChnQuWxSwUaZI940y-KWz9f1whQ_Y4-Dlnstio\"; $headers = @{ \"apikey\" = $key; \"Authorization\" = \"Bearer $key\"; \"Prefer\" = \"return=representation\" }; $resp = Invoke-WebRequest -Uri $url -Headers $headers -UseBasicParsing; $resp.Headers[\"Content-Range\"]; $resp.Content | Select-Object -First 500)",
+      "PowerShell(netstat *)",
+      "PowerShell(cd \"C:\\\\Users\\\\USER\\\\Desktop\\\\PDD\\\\frontend\"; npx vite build 2>&1 | Where-Object { $_ -match \"error\" })",
+      "PowerShell(try { \\(Invoke-WebRequest -Uri \"http://localhost:5174/\" -TimeoutSec 3\\).StatusCode } catch { $_.Exception.Message })"
+    ]
+  }
+}

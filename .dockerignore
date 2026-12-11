@@ -1,0 +1,21 @@
+# Never bake local secrets or local Android workspace into Docker image
+.env
+.env.*
+.git
+.gitignore
+
+# Dependencies & build artifacts (installed cleanly inside Docker)
+node_modules
+frontend/node_modules
+frontend/dist
+dist
+
+# Android & test harnesses not needed by backend/web container
+mobile
+BrainBattleAppium
+*.apk
+*.png
+!backend/ml/evaluation/*.png
+*.log
+__pycache__
+*.py[cod]

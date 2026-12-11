@@ -1,0 +1,53 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: 'Target environment'
+        required: true
+        default: 'staging'
+        type: choice
+        options:
+          - staging
+          - production
+
+jobs:
+  deploy-staging:
+    name: Deploy to Staging
+    runs-on: ubuntu-latest
+    environment: staging
+    if: github.ref == 'refs/heads/main' || github.event.inputs.environment == 'staging'
+    needs: []   # Add: [backend-test, frontend-build] once tests exist
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to Render (staging)
+        run: |
+          curl -X POST "${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}" \
+            -H "Content-Type: application/json" \
+            --fail
+
+  deploy-production:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    environment: production
+    if: github.event.inputs.environment == 'production'
+    needs: [deploy-staging]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Deploy to Render (production)
+        run: |
+          curl -X POST "${{ secrets.RENDER_PRODUCTION_DEPLOY_HOOK }}" \
+            -H "Content-Type: application/json" \
+            --fail
+
+      - name: Post deployment notification
+        if: success()
+        run: |
+          echo "Production deployment successful at $(date)"

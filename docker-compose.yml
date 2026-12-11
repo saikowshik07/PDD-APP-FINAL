@@ -1,0 +1,69 @@
+version: '3.9'
+
+services:
+  backend:
+    build:
+      context: .
+      target: production
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:5000}
+        VITE_DEMO_MODE: ${VITE_DEMO_MODE:-false}
+    image: signvision-ai:latest
+    container_name: signvision-backend
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      NODE_ENV: production
+      PORT: 5000
+      INFERENCE_PORT: 8000
+      INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+      JWT_SECRET: ${JWT_SECRET}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-465}
+      SMTP_USER: ${SMTP_USER}
+      SMTP_PASS: ${SMTP_PASS}
+      SMTP_FROM: ${SMTP_FROM:-noreply@signvision.ai}
+      TWILIO_ACCOUNT_SID: ${TWILIO_ACCOUNT_SID}
+      TWILIO_AUTH_TOKEN: ${TWILIO_AUTH_TOKEN}
+      TWILIO_PHONE_NUMBER: ${TWILIO_PHONE_NUMBER}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      SUPABASE_URL: ${SUPABASE_URL}
+      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+    volumes:
+      # Persist flat-file DB between restarts (remove when migrating to Supabase)
+      - db-data:/app/database
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:5000/api/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    networks:
+      - signvision-net
+
+  # Local-only: Nginx reverse proxy with TLS termination
+  # Comment this out for cloud PaaS deployments (Render, Vercel handle TLS)
+  nginx:
+    image: nginx:alpine
+    container_name: signvision-nginx
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./nginx/certs:/etc/ssl/certs:ro
+    depends_on:
+      - backend
+    networks:
+      - signvision-net
+    profiles:
+      - with-nginx  # Only starts with: docker compose --profile with-nginx up
+
+volumes:
+  db-data:
+
+networks:
+  signvision-net:
+    driver: bridge

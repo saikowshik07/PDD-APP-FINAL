@@ -1,0 +1,47 @@
+# Environment & signing — NEVER commit secrets
+.env
+.env.local
+.env.*.local
+mobile/local.properties
+*.jks
+*.keystore
+
+# Android & Gradle build outputs + local JDK
+mobile/.gradle/
+mobile/build/
+mobile/app/build/
+mobile/jdk/
+mobile/jdk.zip
+*.apk
+*.zip
+signvision_apk_qr.png
+BrainBattleAppium/
+
+# Build outputs
+frontend/dist/
+dist/
+
+# Dependencies
+node_modules/
+frontend/node_modules/
+
+# Python
+__pycache__/
+*.py[cod]
+backend/__pycache__/
+*.h5
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
+
+# Test coverage
+coverage/

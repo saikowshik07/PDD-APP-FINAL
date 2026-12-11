@@ -1,0 +1,32 @@
+services:
+  # Combined Express API + Private Python MediaPipe/Joblib Inference in ONE Free Container ($0/mo)
+  # User, contact, translation, and SOS data persist in your existing Supabase project.
+  - type: web
+    name: signvision-backend
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: INFERENCE_PORT
+        value: 8000
+      - key: INFERENCE_SERVICE_URL
+        value: http://127.0.0.1:8000
+      - key: DB_FILE
+        value: /tmp/db.json
+      - key: PREDICTION_CONFIDENCE_THRESHOLD
+        value: "0.65"
+      - key: OMP_NUM_THREADS
+        value: "1"
+      - key: OPENBLAS_NUM_THREADS
+        value: "1"
+      - key: JWT_SECRET
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false

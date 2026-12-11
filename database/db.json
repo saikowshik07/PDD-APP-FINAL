@@ -1,0 +1,148 @@
+{
+  "users": [
+    {
+      "id": "lge2gjr2s4mq9szmzi",
+      "name": "Saikowshikr",
+      "email": "saikowshikr18@gmail.com",
+      "password": "$2a$10$JaMD740BW6KXhFfk0mbr7egTAAa0Ke0CcEOk3BhLwypuVvQ7OgH.q",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "email_otp",
+      "created_date": "2026-06-11T18:00:38.547Z",
+      "last_login": "2026-06-15T04:16:02.571Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      }
+    },
+    {
+      "id": "google-a5x7e6se",
+      "name": "Google Presenter",
+      "email": "google_user_5927@gmail.com",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "google",
+      "created_date": "2026-06-15T04:03:57.909Z",
+      "last_login": "2026-06-15T04:03:57.909Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      }
+    },
+    {
+      "id": "google-dvbu80ip",
+      "name": "Google Presenter",
+      "email": "google_user_8863@gmail.com",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "google",
+      "created_date": "2026-06-15T04:07:47.289Z",
+      "last_login": "2026-06-15T04:07:47.290Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      }
+    },
+    {
+      "id": "google-qltcfqnn",
+      "name": "Google Presenter",
+      "email": "google_user_148@gmail.com",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "google",
+      "created_date": "2026-06-15T05:21:22.191Z",
+      "last_login": "2026-06-15T05:21:22.191Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      }
+    },
+    {
+      "id": "google-0q1grg7y",
+      "name": "Google Presenter",
+      "email": "google_user_2775@gmail.com",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "google",
+      "created_date": "2026-06-15T05:27:19.318Z",
+      "last_login": "2026-06-15T05:27:19.318Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      }
+    },
+    {
+      "id": "0d6757be-401c-4876-ba82-5aa7cf30c26c",
+      "name": "Test User",
+      "email": "testuser@signvision.ai",
+      "password_hash": "$2a$10$2ilGIQxtQnXVzXBDJyzQQec5vC0ezHhRfK1hdn4SgUTEX4okkxyTi",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "password",
+      "created_at": "2026-06-16T13:56:31.198Z",
+      "last_login": "2026-06-16T14:01:15.412Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      },
+      "password": "$2a$10$2ilGIQxtQnXVzXBDJyzQQec5vC0ezHhRfK1hdn4SgUTEX4okkxyTi"
+    },
+    {
+      "id": "85a93f69-76c7-4c30-adbf-a0fd0c1b638d",
+      "name": "SAI KOWSHIK R",
+      "email": "saikowshikr2014.sse@saveetha.com",
+      "password_hash": "$2a$10$yzyu.2oz4y/ZnV5g1sG4R.molMBAwT5hxpkMCvh2UGbipWUy7ASMW",
+      "user_type": "public_user",
+      "xp_points": 0,
+      "learning_streak": 0,
+      "login_method": "password",
+      "created_at": "2026-06-16T14:05:34.739Z",
+      "last_login": "2026-06-16T14:05:34.739Z",
+      "accessibility_settings": {
+        "large_text": false,
+        "high_contrast": false,
+        "voice_assistant": false
+      },
+      "password": "$2a$10$yzyu.2oz4y/ZnV5g1sG4R.molMBAwT5hxpkMCvh2UGbipWUy7ASMW"
+    }
+  ],
+  "contacts": [],
+  "translations": [],
+  "emergencyLogs": [
+    {
+      "id": "js5aamjlfp",
+      "user_id": "google-dvbu80ip",
+      "phrase_used": "I Need Doctor",
+      "location": {
+        "lat": 13.027932730973301,
+        "lng": 80.01587497498957
+      },
+      "audio_played": true,
+      "created_at": "2026-06-15T04:09:06.876Z"
+    },
+    {
+      "id": "xnyb0iln6eo",
+      "user_id": "lge2gjr2s4mq9szmzi",
+      "phrase_used": "Emergency Call: City Hospital Dispatch",
+      "location": {
+        "lat": 13.027947062472318,
+        "lng": 80.01584426702652
+      },
+      "audio_played": true,
+      "created_at": "2026-06-15T06:48:08.920Z"
+    }
+  ],
+  "progressLogs": []
+}

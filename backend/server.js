@@ -10,6 +10,14 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const bcrypt = require('bcryptjs');
+const {
+    createRequestId,
+    normalizeEmail,
+    validateRegistrationInput,
+    summarizeErrorForLog,
+    classifySupabaseError,
+    runSupabaseWithRetry
+} = require('./auth_helpers');
 
 const app = express();
 
@@ -37,21 +45,32 @@ if (!JWT_SECRET || JWT_SECRET.length < 32) {
 }
 
 // ---------------------------------------------------------------------------
-// Supabase (primary) — flat-file fallback when unconfigured
+// Supabase (primary) — require valid config in production/hosted builds
 // ---------------------------------------------------------------------------
 let supabase = null;
-if (process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_ROLE_KEY) {
+let supabaseConfigIssue = null;
+const hasSbUrl = Boolean(process.env.SUPABASE_URL && process.env.SUPABASE_URL.trim());
+const hasSbKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY && process.env.SUPABASE_SERVICE_ROLE_KEY.trim());
+
+if (hasSbUrl && hasSbKey) {
     try {
         const { createClient } = require('@supabase/supabase-js');
-        supabase = createClient(process.env.SUPABASE_URL, process.env.SUPABASE_SERVICE_ROLE_KEY, {
+        supabase = createClient(process.env.SUPABASE_URL.trim(), process.env.SUPABASE_SERVICE_ROLE_KEY.trim(), {
             auth: { autoRefreshToken: false, persistSession: false }
         });
         console.log('[DB] Supabase connected:', process.env.SUPABASE_URL);
     } catch (e) {
+        supabaseConfigIssue = 'Supabase client initialization failed';
         console.error('[DB] Supabase init failed:', e.message);
     }
+} else if (hasSbUrl !== hasSbKey) {
+    supabaseConfigIssue = 'Partial Supabase configuration: both SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY are required.';
+    console.error('[DB]', supabaseConfigIssue);
+} else if (process.env.NODE_ENV === 'production') {
+    supabaseConfigIssue = 'Supabase configuration missing in production environment.';
+    console.error('[DB]', supabaseConfigIssue);
 } else {
-    console.log('[DB] Supabase not configured — using flat-file fallback');
+    console.log('[DB] Supabase not configured — local flat-file development mode');
 }
 
 // Flat-file fallback (override DB_FILE for persistent disk mounts)
@@ -159,14 +178,6 @@ function sanitizeUser(u) {
     return out;
 }
 
-async function runSupabaseWithRetry(fn) {
-    const first = await fn();
-    if (first && first.error && /fetch failed|ECONNRESET|ETIMEDOUT|socket/i.test(first.error.message || '')) {
-        return await fn();
-    }
-    return first;
-}
-
 // ---------------------------------------------------------------------------
 // Auth middleware
 // ---------------------------------------------------------------------------
@@ -177,9 +188,19 @@ async function authenticate(req, res, next) {
     if (!token || token === 'undefined') return res.status(401).json({ error: 'Access token required' });
     try {
         const decoded = jwtUtils.verify(token, JWT_SECRET);
+        if (supabaseConfigIssue) {
+            return res.status(503).json({ error: 'Authentication service is not configured on the server.' });
+        }
         let user;
         if (supabase) {
-            const { data } = await supabase.from('users').select('*').eq('id', decoded.id).single();
+            const { data, error } = await runSupabaseWithRetry(() =>
+                supabase.from('users').select('*').eq('id', decoded.id).maybeSingle()
+            );
+            if (error) {
+                const info = classifySupabaseError(error);
+                console.error('[AUTH] Token profile lookup error:', summarizeErrorForLog(error));
+                return res.status(info.httpStatus).json({ error: info.message, code: info.code });
+            }
             user = data;
         } else {
             const db = readDB();
@@ -197,10 +218,57 @@ async function authenticate(req, res, next) {
 // PUBLIC ROUTES
 // ==========================================================================
 
-app.get('/api/health', (req, res) => {
+async function checkDatabaseReadiness() {
+    if (supabaseConfigIssue) {
+        return {
+            db: 'unconfigured',
+            db_reachable: false,
+            registration_ready: false,
+            registration_status: 'unavailable',
+            registration_message: supabaseConfigIssue
+        };
+    }
+    if (!supabase) {
+        return {
+            db: 'flatfile',
+            db_reachable: true,
+            registration_ready: true,
+            registration_status: 'ready',
+            registration_message: 'Local flat-file account store ready (dev mode).'
+        };
+    }
+    const res = await runSupabaseWithRetry(
+        () => supabase.from('users').select('id').limit(1),
+        { maxAttempts: 2, baseDelayMs: 250 }
+    );
+    if (res && res.error) {
+        const info = classifySupabaseError(res.error);
+        return {
+            db: 'supabase',
+            db_reachable: false,
+            registration_ready: false,
+            registration_status: 'unavailable',
+            registration_message: info ? `${info.message} (${info.code})` : 'Account database unreachable.'
+        };
+    }
+    return {
+        db: 'supabase',
+        db_reachable: true,
+        registration_ready: true,
+        registration_status: 'ready',
+        registration_message: 'Account database reachable.'
+    };
+}
+
+app.get('/api/health', async (req, res) => {
+    const dbCheck = await checkDatabaseReadiness();
     res.json({
         status: 'ok',
-        db: supabase ? 'supabase' : 'flatfile',
+        db: dbCheck.db,
+        db_reachable: dbCheck.db_reachable,
+        registration_ready: dbCheck.registration_ready,
+        registration_status: dbCheck.registration_status,
+        registration_message: dbCheck.registration_message,
         uptime: process.uptime(),
         timestamp: new Date().toISOString()
     });
@@ -486,32 +554,37 @@ app.post('/api/translations/translate', (req, res) => {
 
 // Register — direct email+password, no OTP
 app.post('/api/auth/register', async (req, res) => {
-    const { name, email, password, user_type } = req.body || {};
-    const rejectRegister = (status, msg) => {
-        console.warn(`[AUTH] POST /api/auth/register -> ${status} (${msg})`);
-        return res.status(status).json({ error: msg });
+    const requestId = createRequestId();
+    const rejectRegister = (status, msg, extra = {}) => {
+        console.warn(`[AUTH req=${requestId}] POST /api/auth/register -> ${status} (${extra.code || msg})`);
+        return res.status(status).json({ error: msg, request_id: requestId, ...extra });
     };
-    if (typeof name !== 'string' || typeof email !== 'string' || typeof password !== 'string' || !name.trim() || !email.trim() || !password) {
-        return rejectRegister(400, 'Name, email, and password are required');
+
+    if (supabaseConfigIssue) {
+        return rejectRegister(503, 'Registration service is not configured on the server.', {
+            code: 'REGISTRATION_CONFIG_MISSING'
+        });
     }
-    if (!email.trim().includes('@')) return rejectRegister(400, 'Invalid email address');
-    if (password.length < 8) return rejectRegister(400, 'Password must be at least 8 characters');
-    if (!/[A-Z]/.test(password)) return rejectRegister(400, 'Password must contain at least one uppercase letter');
-    if (!/[a-z]/.test(password)) return rejectRegister(400, 'Password must contain at least one lowercase letter');
-    if (!/[0-9]/.test(password)) return rejectRegister(400, 'Password must contain at least one number');
+
+    const validated = validateRegistrationInput(req.body);
+    if (validated.error) {
+        return rejectRegister(400, validated.error, {
+            field: validated.field,
+            code: validated.code
+        });
+    }
 
     try {
-        const passwordHash = bcrypt.hashSync(password, 10);
+        const passwordHash = bcrypt.hashSync(validated.password, 10);
         const id = crypto.randomUUID ? crypto.randomUUID() : (crypto.randomBytes(16).toString('hex'));
-        const emailLower = email.toLowerCase().trim();
+        const emailLower = validated.email;
         const now = new Date().toISOString();
-        const safeUserType = typeof user_type === 'string' && user_type.trim() ? user_type.trim() : 'public_user';
         const newUser = {
             id,
-            name: name.trim(),
+            name: validated.name,
             email: emailLower,
             password: passwordHash,
-            user_type: safeUserType,
+            user_type: validated.user_type,
             xp_points: 0,
             learning_streak: 0,
             login_method: 'password',
@@ -521,73 +594,124 @@ app.post('/api/auth/register', async (req, res) => {
         };
 
         if (supabase) {
-            const { data: existing, error: lookupError } = await runSupabaseWithRetry(() =>
-                supabase.from('users').select('id').eq('email', emailLower).maybeSingle()
+            // Case-insensitive lookup handles any legacy mixed-case emails cleanly without maybeSingle ambiguity
+            const { data: existingRows, error: lookupError } = await runSupabaseWithRetry(() =>
+                supabase.from('users').select('id').ilike('email', emailLower).limit(2)
             );
             if (lookupError) {
-                console.error('[AUTH] POST /api/auth/register -> 500 (Supabase lookup error):', lookupError.message);
-                return res.status(500).json({ error: 'Registration lookup failed' });
+                const info = classifySupabaseError(lookupError);
+                console.error(`[AUTH req=${requestId}] POST /api/auth/register lookup error:`, summarizeErrorForLog(lookupError));
+                return res.status(info.httpStatus).json({
+                    error: info.message,
+                    code: info.code,
+                    request_id: requestId
+                });
             }
-            if (existing) return rejectRegister(400, 'Email address already registered');
+            if (Array.isArray(existingRows) && existingRows.length > 0) {
+                if (existingRows.length > 1) {
+                    console.warn(`[AUTH req=${requestId}] Duplicate email rows detected in users table during signup check`);
+                }
+                return rejectRegister(409, 'Email address already registered', {
+                    field: 'email',
+                    code: 'EMAIL_ALREADY_REGISTERED'
+                });
+            }
+
             const { data, error } = await runSupabaseWithRetry(() =>
                 supabase.from('users').insert(newUser).select().single()
             );
             if (error) {
-                if (error.code === '23505') return rejectRegister(400, 'Email address already registered');
-                console.error('[AUTH] POST /api/auth/register -> 500 (Supabase insert error):', error.message);
-                return res.status(500).json({ error: 'Registration failed: ' + error.message });
+                // Handle concurrent race or retry after connection drop where insert actually committed
+                if (error.code === '23505') {
+                    const checkOwn = await runSupabaseWithRetry(() =>
+                        supabase.from('users').select('*').eq('id', newUser.id).maybeSingle()
+                    );
+                    if (checkOwn && checkOwn.data) {
+                        const token = jwtUtils.sign({ id: checkOwn.data.id, email: checkOwn.data.email }, JWT_SECRET);
+                        console.log(`[AUTH req=${requestId}] POST /api/auth/register -> 201 (recovered idempotent retry)`);
+                        return res.status(201).json({ message: 'Registration successful', token, user: sanitizeUser(checkOwn.data) });
+                    }
+                    return rejectRegister(409, 'Email address already registered', {
+                        field: 'email',
+                        code: 'EMAIL_ALREADY_REGISTERED'
+                    });
+                }
+                const info = classifySupabaseError(error);
+                console.error(`[AUTH req=${requestId}] POST /api/auth/register insert error:`, summarizeErrorForLog(error));
+                return res.status(info.httpStatus).json({
+                    error: info.message,
+                    code: info.code,
+                    request_id: requestId
+                });
             }
+
             const token = jwtUtils.sign({ id: data.id, email: data.email }, JWT_SECRET);
-            console.log('[AUTH] POST /api/auth/register -> 201');
+            console.log(`[AUTH req=${requestId}] POST /api/auth/register -> 201`);
             return res.status(201).json({ message: 'Registration successful', token, user: sanitizeUser(data) });
         } else {
             const db = readDB();
-            if (db.users.find(u => u.email === emailLower)) return rejectRegister(400, 'Email address already registered');
+            if (db.users.find(u => normalizeEmail(u.email) === emailLower)) {
+                return rejectRegister(409, 'Email address already registered', {
+                    field: 'email',
+                    code: 'EMAIL_ALREADY_REGISTERED'
+                });
+            }
             db.users.push(newUser);
             writeDB(db);
             const token = jwtUtils.sign({ id: newUser.id, email: newUser.email }, JWT_SECRET);
-            console.log('[AUTH] POST /api/auth/register -> 201');
+            console.log(`[AUTH req=${requestId}] POST /api/auth/register -> 201`);
             return res.status(201).json({ message: 'Registration successful', token, user: sanitizeUser(newUser) });
         }
     } catch (e) {
-        console.error('[AUTH] POST /api/auth/register -> 500:', e.message);
-        return res.status(500).json({ error: 'Registration failed: ' + e.message });
+        const info = classifySupabaseError(e);
+        console.error(`[AUTH req=${requestId}] POST /api/auth/register exception:`, summarizeErrorForLog(e));
+        return res.status(info.httpStatus).json({ error: info.message, code: info.code, request_id: requestId });
     }
 });
 
 // Login — email + password
 app.post('/api/auth/login', async (req, res) => {
+    const requestId = createRequestId();
     const { email, password } = req.body || {};
-    const rejectLogin = (status, msg) => {
-        console.warn(`[AUTH] POST /api/auth/login -> ${status} (${msg})`);
-        return res.status(status).json({ error: msg });
+    const rejectLogin = (status, msg, extra = {}) => {
+        console.warn(`[AUTH req=${requestId}] POST /api/auth/login -> ${status} (${extra.code || msg})`);
+        return res.status(status).json({ error: msg, request_id: requestId, ...extra });
     };
-    if (typeof email !== 'string' || typeof password !== 'string' || !email.trim() || !password) {
-        return rejectLogin(400, 'Email and password are required');
+    if (supabaseConfigIssue) {
+        return rejectLogin(503, 'Authentication service is not configured on the server.', {
+            code: 'AUTH_CONFIG_MISSING'
+        });
+    }
+    const emailLower = normalizeEmail(email);
+    if (!emailLower || typeof password !== 'string' || !password) {
+        return rejectLogin(400, 'Email and password are required', {
+            field: !emailLower ? 'email' : 'password',
+            code: 'MISSING_CREDENTIALS'
+        });
     }
 
     try {
         let user;
-        const emailLower = email.toLowerCase().trim();
 
         if (supabase) {
-            const { data, error } = await runSupabaseWithRetry(() =>
-                supabase.from('users').select('*').eq('email', emailLower).maybeSingle()
+            const { data: rows, error } = await runSupabaseWithRetry(() =>
+                supabase.from('users').select('*').ilike('email', emailLower).limit(2)
             );
             if (error) {
-                console.error('[AUTH] POST /api/auth/login -> 500 (Supabase lookup error):', error.message);
-                return res.status(500).json({ error: 'Login failed: ' + error.message });
+                const info = classifySupabaseError(error);
+                console.error(`[AUTH req=${requestId}] POST /api/auth/login lookup error:`, summarizeErrorForLog(error));
+                return res.status(info.httpStatus).json({ error: info.message, code: info.code, request_id: requestId });
             }
-            user = data;
+            user = Array.isArray(rows) && rows.length > 0 ? rows[0] : null;
         } else {
             const db = readDB();
-            user = db.users.find(u => u.email === emailLower);
+            user = db.users.find(u => normalizeEmail(u.email) === emailLower);
         }
 
-        if (!user) return rejectLogin(401, 'Invalid email or password');
+        if (!user) return rejectLogin(401, 'Invalid email or password', { code: 'INVALID_CREDENTIALS' });
         const hash = user.password || user.password_hash;
         if (typeof hash !== 'string' || !hash || !bcrypt.compareSync(password, hash)) {
-            return rejectLogin(401, 'Invalid email or password');
+            return rejectLogin(401, 'Invalid email or password', { code: 'INVALID_CREDENTIALS' });
         }
 
         if (supabase) {
@@ -595,7 +719,7 @@ app.post('/api/auth/login', async (req, res) => {
                 supabase.from('users').update({ last_login: new Date().toISOString() }).eq('id', user.id)
             );
             if (updateErr) {
-                console.warn('[AUTH LOGIN] last_login update warning:', updateErr.message);
+                console.warn(`[AUTH req=${requestId}] last_login update warning:`, summarizeErrorForLog(updateErr));
             }
         } else {
             const db = readDB();
@@ -604,11 +728,12 @@ app.post('/api/auth/login', async (req, res) => {
         }
 
         const token = jwtUtils.sign({ id: user.id, email: user.email }, JWT_SECRET);
-        console.log('[AUTH] POST /api/auth/login -> 200');
+        console.log(`[AUTH req=${requestId}] POST /api/auth/login -> 200`);
         return res.json({ message: 'Login successful', token, user: sanitizeUser(user) });
     } catch (e) {
-        console.error('[AUTH] POST /api/auth/login -> 500:', e.message);
-        return res.status(500).json({ error: 'Login failed: ' + e.message });
+        const info = classifySupabaseError(e);
+        console.error(`[AUTH req=${requestId}] POST /api/auth/login exception:`, summarizeErrorForLog(e));
+        return res.status(info.httpStatus).json({ error: info.message, code: info.code, request_id: requestId });
     }
 });
 
@@ -876,7 +1001,26 @@ app.use((req, res) => {
     res.status(404).json({ error: `Route not found: ${req.method} ${req.path}` });
 });
 
-app.listen(PORT, '0.0.0.0', () => {
-    console.log(`SignVision AI backend running on http://0.0.0.0:${PORT}`);
-    console.log(`DB mode: ${supabase ? 'Supabase' : 'flat-file fallback'}`);
-});
+if (require.main === module) {
+    app.listen(PORT, '0.0.0.0', () => {
+        console.log(`SignVision AI backend running on http://0.0.0.0:${PORT}`);
+        console.log(`DB mode: ${supabaseConfigIssue ? 'UNCONFIGURED' : (supabase ? 'Supabase' : 'flat-file fallback')}`);
+        // Warm up Supabase connection on boot and keep free-tier active while server runs
+        checkDatabaseReadiness().then((r) => {
+            console.log(`[DB] Startup readiness: ${r.registration_status} (${r.registration_message})`);
+        }).catch(() => {});
+        const keepAlive = setInterval(() => {
+            checkDatabaseReadiness().catch(() => {});
+        }, 6 * 60 * 60 * 1000);
+        if (typeof keepAlive.unref === 'function') keepAlive.unref();
+    });
+}
+
+module.exports = {
+    app,
+    checkDatabaseReadiness,
+    __setSupabaseForTest(client, configIssue = null) {
+        supabase = client;
+        supabaseConfigIssue = configIssue;
+    }
+};

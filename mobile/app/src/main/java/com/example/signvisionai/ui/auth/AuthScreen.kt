@@ -223,15 +223,21 @@ fun AuthScreen(
                     // Submission trigger button
                     Button(
                         onClick = {
+                            if (isLoading) return@Button
                             errorMessage = null
-                            val trimmedEmail = email.trim()
+                            val trimmedEmail = email.trim().lowercase()
                             val trimmedName = name.trim()
                             // Input checks
                             if (trimmedEmail.isEmpty() || password.isEmpty() || (!isLoginMode && trimmedName.isEmpty())) {
                                 errorMessage = "Please fill in all details."
                                 return@Button
                             }
-                            if (!trimmedEmail.contains("@")) {
+                            if (!isLoginMode && !connectionState.registrationReady && connectionState.backendReachable) {
+                                errorMessage = connectionState.registrationMessage
+                                    ?: "Account database is temporarily unavailable. Tap Retry on the banner above."
+                                return@Button
+                            }
+                            if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
                                 errorMessage = "Please enter a valid email address."
                                 return@Button
                             }

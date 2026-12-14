@@ -39,6 +39,8 @@ data class ConnectionUiState(
     val supportedLanguages: List<String> = emptyList(),
     val supportedLabels: Map<String, List<String>> = emptyMap(),
     val unsupportedLabels: Map<String, List<String>> = emptyMap(),
+    val registrationReady: Boolean = true,
+    val registrationMessage: String? = null,
     val attempt: Int = 1,
     val maxAttempts: Int = 3
 )
@@ -98,6 +100,8 @@ class BackendConnectionChecker(
         val startMs = System.currentTimeMillis()
         var lastError = "Unable to reach backend"
         var backendReachable = false
+        var regReady = true
+        var regMessage: String? = null
 
         for (attempt in 1..maxAttempts) {
             onState(
@@ -122,6 +126,8 @@ class BackendConnectionChecker(
                 if (!health.status.equals("ok", ignoreCase = true)) {
                     throw IllegalStateException("Unexpected health status: ${health.status}")
                 }
+                regReady = health.registrationReady ?: true
+                regMessage = health.registrationMessage
                 backendReachable = true
                 break
             } catch (e: Exception) {
@@ -172,8 +178,12 @@ class BackendConnectionChecker(
                 if (modelStatus.ready) {
                     val readyState = ConnectionUiState(
                         phase = BackendPhase.READY,
-                        statusLabel = "Ready",
-                        detail = "Backend & models ready (${elapsed} ms)",
+                        statusLabel = if (regReady) "Ready" else "Models ready • Signup unavailable",
+                        detail = if (regReady) {
+                            "Backend & models ready (${elapsed} ms)"
+                        } else {
+                            regMessage ?: "Recognition models ready, but account database is temporarily unavailable."
+                        },
                         backendReachable = true,
                         modelReady = true,
                         serverUrl = serverUrl,
@@ -181,6 +191,8 @@ class BackendConnectionChecker(
                         supportedLanguages = modelStatus.supportedLanguages,
                         supportedLabels = supported,
                         unsupportedLabels = unsupported,
+                        registrationReady = regReady,
+                        registrationMessage = regMessage,
                         attempt = attempt,
                         maxAttempts = maxAttempts
                     )
@@ -206,6 +218,8 @@ class BackendConnectionChecker(
                     supportedLanguages = modelStatus.supportedLanguages,
                     supportedLabels = supported,
                     unsupportedLabels = unsupported,
+                    registrationReady = regReady,
+                    registrationMessage = regMessage,
                     attempt = attempt,
                     maxAttempts = maxAttempts
                 )

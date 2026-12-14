@@ -27,7 +27,7 @@ fun ConnectionStatusBanner(
     val accentColor = when (state.phase) {
         BackendPhase.CONNECTING -> Color(0xFF38BDF8)
         BackendPhase.WARMING_UP -> Color(0xFFFBBF24)
-        BackendPhase.READY -> Color(0xFF10B981)
+        BackendPhase.READY -> if (state.registrationReady) Color(0xFF10B981) else Color(0xFFF59E0B)
         BackendPhase.ERROR -> if (state.backendReachable) Color(0xFFF59E0B) else Color(0xFFEF4444)
     }
 
@@ -77,7 +77,7 @@ fun ConnectionStatusBanner(
             }
         }
 
-        if (state.phase == BackendPhase.ERROR) {
+        if (state.phase == BackendPhase.ERROR || (state.phase == BackendPhase.READY && !state.registrationReady)) {
             Spacer(modifier = Modifier.width(8.dp))
             TextButton(
                 onClick = onRetry,

@@ -89,4 +89,36 @@ class BackendConnectionCheckerTest {
         assertFalse(finalState.modelReady)
         assertEquals("Models unavailable", finalState.statusLabel)
     }
+
+    @Test
+    fun check_distinguishesModelsReadyFromSignupDatabaseOutage() = runTest {
+        val probe = object : BackendProbe {
+            override suspend fun checkHealth() = HealthResponse(
+                status = "ok",
+                db = "supabase",
+                uptime = 5.0,
+                dbReachable = false,
+                registrationReady = false,
+                registrationStatus = "unavailable",
+                registrationMessage = "Account database is waking up"
+            )
+
+            override suspend fun checkModelStatus() = ModelStatusResponse(
+                status = "ready",
+                ready = true,
+                supportedLanguages = listOf("ISL", "ASL")
+            )
+        }
+        val checker = BackendConnectionChecker(
+            probe = probe,
+            serverUrlProvider = { "https://api.signvision.test" },
+            delayFn = {}
+        )
+
+        val finalState = checker.runCheck {}
+
+        assertTrue(finalState.modelReady)
+        assertFalse(finalState.registrationReady)
+        assertEquals("Models ready • Signup unavailable", finalState.statusLabel)
+    }
 }

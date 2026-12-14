@@ -120,7 +120,11 @@ data class HealthResponse(
     val status: String,
     val db: String,
     val uptime: Double,
-    val timestamp: String? = null
+    val timestamp: String? = null,
+    @SerializedName("db_reachable") val dbReachable: Boolean? = null,
+    @SerializedName("registration_ready") val registrationReady: Boolean? = null,
+    @SerializedName("registration_status") val registrationStatus: String? = null,
+    @SerializedName("registration_message") val registrationMessage: String? = null
 )
 
 data class ModelLanguageInfo(

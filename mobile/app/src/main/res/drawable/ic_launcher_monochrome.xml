@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- Monochrome focus corner brackets for Android 13+ themed icons -->
+    <path
+        android:pathData="M38.7,31.5 L31.5,31.5 L31.5,38.7 M69.3,31.5 L76.5,31.5 L76.5,38.7 M38.7,76.5 L31.5,76.5 L31.5,69.3 M69.3,76.5 L76.5,76.5 L76.5,69.3"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:strokeWidth="1.85" />
+
+    <!-- Monochrome hand silhouette -->
+    <path
+        android:fillColor="#FF000000"
+        android:pathData="M49.45,51.8 H63.85 A3.2,3.2 0 0 1 67.05,55.0 V60.0 H46.25 V55.0 A3.2,3.2 0 0 1 49.45,51.8 Z M54.75,52.0 H58.55 A8.5,8.5 0 0 1 67.05,60.5 V63.7 A8.5,8.5 0 0 1 58.55,72.2 H54.75 A8.5,8.5 0 0 1 46.25,63.7 V60.5 A8.5,8.5 0 0 1 54.75,52.0 Z M42.1,54.4 L47.7,53.0 L49.7,69.0 L46.2,64.5 Z" />
+
+    <path
+        android:pathData="M48.4,39.2 L48.4,54.5"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.3" />
+    <path
+        android:pathData="M54.0,36.8 L54.0,53.5"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+    <path
+        android:pathData="M59.6,38.6 L59.6,54.8"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.3" />
+    <path
+        android:pathData="M65.1,42.6 L65.1,57.5"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="3.9" />
+    <path
+        android:pathData="M41.6,52.8 L47.7,62.6"
+        android:strokeColor="#FF000000"
+        android:strokeLineCap="round"
+        android:strokeWidth="4.4" />
+</vector>

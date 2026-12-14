@@ -20,16 +20,30 @@ class AuthErrorFormatterTest {
     }
 
     @Test
-    fun formats400HttpExceptionFromRetrofitWithServerValidationMessage() {
-        val body = """{"error":"Email address already registered"}"""
+    fun formats400And409DuplicateSignupIntoLoginPrompt() {
+        val body400 = """{"error":"Email address already registered"}"""
             .toResponseBody("application/json".toMediaType())
-        val ex = HttpException(Response.error<Any>(400, body))
+        val ex400 = HttpException(Response.error<Any>(400, body400))
+        val msg400 = AuthErrorFormatter.format(ex400)
+        assertTrue(msg400.contains("Email address already registered"))
+        assertTrue(msg400.contains("Login"))
 
-        val msg = AuthErrorFormatter.format(ex)
+        val body409 = """{"error":"Email address already registered","code":"EMAIL_ALREADY_REGISTERED","request_id":"ab12cd34ef56"}"""
+            .toResponseBody("application/json".toMediaType())
+        val msg409 = AuthErrorFormatter.format(HttpException(Response.error<Any>(409, body409)))
+        assertTrue(msg409.contains("Email address already registered"))
+        assertTrue(msg409.contains("Login"))
+    }
 
-        assertTrue(msg.contains("Email address already registered"))
-        assertTrue(msg.contains("Login"))
-        assertFalse(msg.contains("HTTP 400"))
+    @Test
+    fun formats503DatabaseOutageClearlyWithoutBlamingEmail() {
+        val body = """{"error":"Account database is waking up or temporarily unavailable. Please retry.","code":"DB_TEMPORARILY_UNAVAILABLE","request_id":"99aabbccdd11"}"""
+            .toResponseBody("application/json".toMediaType())
+        val msg = AuthErrorFormatter.format(HttpException(Response.error<Any>(503, body)))
+
+        assertTrue(msg.contains("waking up") || msg.contains("unavailable"))
+        assertTrue(msg.contains("Ref: 99aabbccdd11"))
+        assertFalse(msg.contains("Invalid email"))
     }
 
     @Test

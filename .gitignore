@@ -8,6 +8,7 @@ mobile/local.properties
 
 # Android & Gradle build outputs + local JDK
 mobile/.gradle/
+mobile/.kotlin/
 mobile/build/
 mobile/app/build/
 mobile/jdk/

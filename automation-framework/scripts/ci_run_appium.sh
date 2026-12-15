@@ -21,7 +21,7 @@ REPO_ROOT="$(pwd)"
 cd "${REPO_ROOT}/automation-framework"
 mkdir -p reports/screenshots
 
-npm ci
+npm install --no-audit --no-fund
 export APPIUM_HOME="$(pwd)/.appium-home"
 ./node_modules/.bin/appium driver install uiautomator2@3.7.0
 ./node_modules/.bin/appium --port 4723 > reports/appium.log 2>&1 &

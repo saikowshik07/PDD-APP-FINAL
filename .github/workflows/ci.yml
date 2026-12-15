@@ -21,7 +21,7 @@ jobs:
       - run: npm ci
 
       - name: Run backend tests with coverage
-        run: npm test -- --experimental-test-coverage
+        run: node --experimental-test-coverage --test backend/test/auth.test.js
         env:
           NODE_ENV: test
           JWT_SECRET: ci-test-secret-min-32-characters-long

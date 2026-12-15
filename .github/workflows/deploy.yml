@@ -18,7 +18,7 @@ jobs:
           RENDER_STAGING_DEPLOY_HOOK: ${{ secrets.RENDER_STAGING_DEPLOY_HOOK }}
         run: |
           if [ -z "$RENDER_STAGING_DEPLOY_HOOK" ]; then
-            echo "::error::Missing GitHub Secret RENDER_STAGING_DEPLOY_HOOK. Connect saikowshik07/PDD-APP-FINAL to Render using render.yaml (plan: free, $0/mo), add RENDER_STAGING_DEPLOY_HOOK (and optionally RENDER_STAGING_URL) in Repository Settings -> Secrets and variables -> Actions, and re-run."
+            echo "::error::Missing GitHub Secret RENDER_STAGING_DEPLOY_HOOK. Connect saikowshik07/PDD-APP-FINAL to Render using render.yaml (plan: free, USD 0/mo), add RENDER_STAGING_DEPLOY_HOOK (and optionally RENDER_STAGING_URL) in Repository Settings -> Secrets and variables -> Actions, and re-run."
             exit 1
           fi
 

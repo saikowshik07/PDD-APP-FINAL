@@ -1,6 +1,7 @@
 package com.example.signvisionai.ui.auth
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -16,29 +17,34 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.signvisionai.data.api.AccessibilitySettings
 import com.example.signvisionai.data.api.ApiClient
-import com.example.signvisionai.data.api.BackendConnectionMonitor
 import com.example.signvisionai.data.api.LoginRequest
 import com.example.signvisionai.data.api.RegisterRequest
 import com.example.signvisionai.data.api.UserResponse
 import com.example.signvisionai.data.local.SessionManager
-import com.example.signvisionai.ui.components.ConnectionStatusBanner
+import com.example.signvisionai.theme.BgInk
+import com.example.signvisionai.theme.BorderSlate
+import com.example.signvisionai.theme.CoralRed
+import com.example.signvisionai.theme.CoralSurface
+import com.example.signvisionai.theme.MintPrimary
+import com.example.signvisionai.theme.MintTint
+import com.example.signvisionai.theme.OnMintInk
+import com.example.signvisionai.theme.SurfaceSlate
+import com.example.signvisionai.theme.TextMuted
+import com.example.signvisionai.theme.TextPrimary
+import com.example.signvisionai.theme.TextSecondary
+import com.example.signvisionai.ui.components.SignVisionMark
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AuthScreen(
     onAuthSuccess: () -> Unit,
@@ -57,286 +63,300 @@ fun AuthScreen(
     var isLoading by remember { mutableStateOf(false) }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
-    // Color definitions
-    val darkBg = Color(0xFF0F172A)
-    val cardBg = Color(0xFF1E293B)
-    val neonBlue = Color(0xFF38BDF8)
-    val neonPurple = Color(0xFFC084FC)
-    val connectionState by BackendConnectionMonitor.state.collectAsStateWithLifecycle()
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedContainerColor = SurfaceSlate,
+        unfocusedContainerColor = SurfaceSlate,
+        focusedTextColor = TextPrimary,
+        unfocusedTextColor = TextPrimary,
+        focusedBorderColor = MintPrimary,
+        unfocusedBorderColor = BorderSlate,
+        cursorColor = MintPrimary
+    )
 
-    Box(
+    Column(
         modifier = modifier
             .fillMaxSize()
-            .background(darkBg)
+            .background(BgInk)
+            .windowInsetsPadding(WindowInsets.safeDrawing)
+            .imePadding()
             .verticalScroll(rememberScrollState())
-            .padding(24.dp),
-        contentAlignment = Alignment.Center
+            .padding(horizontal = 24.dp, vertical = 20.dp),
+        horizontalAlignment = Alignment.Start
     ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-            modifier = Modifier.fillMaxWidth()
+        Spacer(modifier = Modifier.height(8.dp))
+
+        // Brand emblem + focused header
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Heading Label
-            Text(
-                text = if (isLoginMode) "Welcome Back" else "Create Account",
-                color = Color.White,
-                fontSize = 28.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center
-            )
-            Text(
-                text = if (isLoginMode) "Sign in to synchronize your streaks" else "Join SignVision AI universal portal",
-                color = Color.Gray,
-                fontSize = 14.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(top = 8.dp, bottom = 16.dp)
-            )
-
-            ConnectionStatusBanner(
-                state = connectionState,
-                onRetry = { BackendConnectionMonitor.checkNow(force = true) },
-                modifier = Modifier.padding(bottom = 16.dp)
-            )
-
-            // Input panel container card
-            ElevatedCard(
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.elevatedCardColors(
-                    containerColor = cardBg
-                ),
-                modifier = Modifier.fillMaxWidth()
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(SurfaceSlate)
+                    .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
             ) {
-                Column(
-                    modifier = Modifier.padding(20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    if (errorMessage != null) {
-                        Text(
-                            text = errorMessage!!,
-                            color = Color(0xFFEF4444),
-                            fontSize = 13.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFFEF4444).copy(alpha = 0.1f), RoundedCornerShape(8.dp))
-                                .padding(10.dp)
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
+                SignVisionMark(modifier = Modifier.size(38.dp))
+            }
+            Column {
+                Text(
+                    text = if (isLoginMode) "Welcome Back" else "Create Account",
+                    color = TextPrimary,
+                    fontSize = 26.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Text(
+                    text = if (isLoginMode) "Sign in to continue with SignVision AI" else "Create your SignVision AI profile",
+                    color = TextMuted,
+                    fontSize = 14.sp
+                )
+            }
+        }
 
-                    // Register: Name Input
-                    if (!isLoginMode) {
-                        OutlinedTextField(
-                            value = name,
-                            onValueChange = { name = it },
-                            label = { Text("Full Name", color = Color.Gray) },
-                            leadingIcon = { Icon(Icons.Default.Person, contentDescription = "Name", tint = Color.Gray) },
-                            shape = RoundedCornerShape(12.dp),
-                            singleLine = true,
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedTextColor = Color.White,
-                                unfocusedTextColor = Color.White,
-                                focusedBorderColor = neonBlue,
-                                unfocusedBorderColor = Color.DarkGray
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
+        Spacer(modifier = Modifier.height(24.dp))
 
-                    // Email Input
-                    OutlinedTextField(
-                        value = email,
-                        onValueChange = { email = it },
-                        label = { Text("Email Address", color = Color.Gray) },
-                        leadingIcon = { Icon(Icons.Default.Email, contentDescription = "Email", tint = Color.Gray) },
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = neonBlue,
-                            unfocusedBorderColor = Color.DarkGray
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+        if (errorMessage != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(CoralSurface)
+                    .border(1.dp, CoralRed, RoundedCornerShape(10.dp))
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = errorMessage!!,
+                    color = TextPrimary,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+            Spacer(modifier = Modifier.height(18.dp))
+        }
 
-                    // Password Input
-                    OutlinedTextField(
-                        value = password,
-                        onValueChange = { password = it },
-                        label = { Text("Password", color = Color.Gray) },
-                        leadingIcon = { Icon(Icons.Default.Lock, contentDescription = "Password", tint = Color.Gray) },
-                        shape = RoundedCornerShape(12.dp),
-                        singleLine = true,
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = neonBlue,
-                            unfocusedBorderColor = Color.DarkGray
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    Spacer(modifier = Modifier.height(16.dp))
+        if (!isLoginMode) {
+            AuthFieldLabel("Full Name")
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                placeholder = { Text("Enter your full name", color = TextMuted) },
+                leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = TextMuted) },
+                shape = RoundedCornerShape(12.dp),
+                singleLine = true,
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth()
+            )
+            Spacer(modifier = Modifier.height(16.dp))
+        }
 
-                    // User Type Radio Options (Register only)
-                    if (!isLoginMode) {
-                        Text(
-                            text = "Account Profile Type:",
-                            color = Color.White,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.align(Alignment.Start).padding(bottom = 6.dp)
-                        )
-                        val types = listOf(
-                            "deaf_user" to "Deaf/Mute User",
-                            "student" to "Student/Learner",
-                            "teacher" to "Instructor/Teacher",
-                            "public_user" to "General Public"
-                        )
-                        
-                        types.forEach { (typeVal, typeLabel) ->
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clickable { selectedUserType = typeVal }
-                                    .padding(vertical = 4.dp)
-                            ) {
-                                RadioButton(
-                                    selected = (selectedUserType == typeVal),
-                                    onClick = { selectedUserType = typeVal },
-                                    colors = RadioButtonDefaults.colors(selectedColor = neonPurple)
-                                )
-                                Text(text = typeLabel, color = Color.White, fontSize = 14.sp)
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(16.dp))
-                    }
+        AuthFieldLabel("Email Address")
+        OutlinedTextField(
+            value = email,
+            onValueChange = { email = it },
+            placeholder = { Text("you@example.com", color = TextMuted) },
+            leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = TextMuted) },
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
 
-                    // Submission trigger button
-                    Button(
-                        onClick = {
-                            if (isLoading) return@Button
-                            errorMessage = null
-                            val trimmedEmail = email.trim().lowercase()
-                            val trimmedName = name.trim()
-                            // Input checks
-                            if (trimmedEmail.isEmpty() || password.isEmpty() || (!isLoginMode && trimmedName.isEmpty())) {
-                                errorMessage = "Please fill in all details."
-                                return@Button
-                            }
-                            if (!isLoginMode && !connectionState.registrationReady && connectionState.backendReachable) {
-                                errorMessage = connectionState.registrationMessage
-                                    ?: "Account database is temporarily unavailable. Tap Retry on the banner above."
-                                return@Button
-                            }
-                            if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
-                                errorMessage = "Please enter a valid email address."
-                                return@Button
-                            }
-                            if (!isLoginMode) {
-                                if (password.length < 8) {
-                                    errorMessage = "Password must be at least 8 characters."
-                                    return@Button
-                                }
-                                if (!password.any { it.isUpperCase() } || !password.any { it.isLowerCase() } || !password.any { it.isDigit() }) {
-                                    errorMessage = "Password needs uppercase, lowercase, and numeric digits."
-                                    return@Button
-                                }
-                            }
+        Spacer(modifier = Modifier.height(16.dp))
 
-                            isLoading = true
-                            scope.launch {
-                                try {
-                                    val syncedUser: UserResponse = withContext(Dispatchers.IO) {
-                                        val api = ApiClient.getApiService(sessionManager)
-                                        val response = if (isLoginMode) {
-                                            api.login(LoginRequest(trimmedEmail, password))
-                                        } else {
-                                            api.register(RegisterRequest(trimmedName, trimmedEmail, password, selectedUserType))
-                                        }
-                                        sessionManager.token = response.token
-                                        ApiClient.clearCache()
-                                        try {
-                                            ApiClient.getApiService(sessionManager).getProfile()
-                                        } catch (_: Exception) {
-                                            response.user
-                                        }
-                                    }
+        AuthFieldLabel("Password")
+        OutlinedTextField(
+            value = password,
+            onValueChange = { password = it },
+            placeholder = {
+                Text(
+                    text = if (isLoginMode) "Enter your password" else "8+ chars, upper, lower, and number",
+                    color = TextMuted
+                )
+            },
+            leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = TextMuted) },
+            shape = RoundedCornerShape(12.dp),
+            singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth()
+        )
 
-                                    // Store verified profile in session
-                                    val settings = syncedUser.accessibilitySettings ?: AccessibilitySettings()
-                                    sessionManager.userName = syncedUser.name
-                                    sessionManager.userEmail = syncedUser.email
-                                    sessionManager.userType = syncedUser.userType ?: "public_user"
-                                    sessionManager.xpPoints = syncedUser.xpPoints
-                                    sessionManager.learningStreak = syncedUser.learningStreak
-                                    sessionManager.largeText = settings.largeText
-                                    sessionManager.highContrast = settings.highContrast
-                                    sessionManager.voiceAssistant = settings.voiceAssistant
-
-                                    withContext(Dispatchers.Main) {
-                                        isLoading = false
-                                        onAuthSuccess()
-                                    }
-                                } catch (e: Exception) {
-                                    withContext(Dispatchers.Main) {
-                                        isLoading = false
-                                        errorMessage = AuthErrorFormatter.format(e)
-                                    }
-                                }
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                        contentPadding = PaddingValues(),
-                        enabled = !isLoading,
+        if (!isLoginMode) {
+            Spacer(modifier = Modifier.height(20.dp))
+            AuthFieldLabel("Account Profile Type")
+            val types = listOf(
+                "deaf_user" to "Deaf/Mute User",
+                "student" to "Student/Learner",
+                "teacher" to "Instructor/Teacher",
+                "public_user" to "General Public"
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                types.forEach { (typeVal, typeLabel) ->
+                    val selected = selectedUserType == typeVal
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(48.dp)
+                            .heightIn(min = 48.dp)
                             .clip(RoundedCornerShape(12.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    colors = listOf(neonBlue, neonPurple)
-                                )
+                            .background(if (selected) MintTint else SurfaceSlate)
+                            .border(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) MintPrimary else BorderSlate,
+                                shape = RoundedCornerShape(12.dp)
                             )
+                            .clickable { selectedUserType = typeVal }
+                            .padding(horizontal = 12.dp, vertical = 6.dp)
                     ) {
-                        if (isLoading) {
-                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(24.dp))
-                        } else {
-                            Text(
-                                text = if (isLoginMode) "LOGIN" else "CREATE ACCOUNT",
-                                color = Color.White,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
+                        RadioButton(
+                            selected = selected,
+                            onClick = { selectedUserType = typeVal },
+                            colors = RadioButtonDefaults.colors(
+                                selectedColor = MintPrimary,
+                                unselectedColor = TextMuted
                             )
-                        }
+                        )
+                        Text(
+                            text = typeLabel,
+                            color = if (selected) TextPrimary else TextSecondary,
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                        )
                     }
                 }
             }
+        }
 
-            Spacer(modifier = Modifier.height(24.dp))
+        Spacer(modifier = Modifier.height(24.dp))
 
-            // Switch mode trigger
+        // Single prominent primary action
+        Button(
+            onClick = {
+                if (isLoading) return@Button
+                errorMessage = null
+                val trimmedEmail = email.trim().lowercase()
+                val trimmedName = name.trim()
+                if (trimmedEmail.isEmpty() || password.isEmpty() || (!isLoginMode && trimmedName.isEmpty())) {
+                    errorMessage = "Please fill in all details."
+                    return@Button
+                }
+                if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+                    errorMessage = "Please enter a valid email address."
+                    return@Button
+                }
+                if (!isLoginMode) {
+                    if (password.length < 8) {
+                        errorMessage = "Password must be at least 8 characters."
+                        return@Button
+                    }
+                    if (!password.any { it.isUpperCase() } || !password.any { it.isLowerCase() } || !password.any { it.isDigit() }) {
+                        errorMessage = "Password needs uppercase, lowercase, and numeric digits."
+                        return@Button
+                    }
+                }
+
+                isLoading = true
+                scope.launch {
+                    try {
+                        val syncedUser: UserResponse = withContext(Dispatchers.IO) {
+                            val api = ApiClient.getApiService(sessionManager)
+                            val response = if (isLoginMode) {
+                                api.login(LoginRequest(trimmedEmail, password))
+                            } else {
+                                api.register(RegisterRequest(trimmedName, trimmedEmail, password, selectedUserType))
+                            }
+                            sessionManager.token = response.token
+                            ApiClient.clearCache()
+                            try {
+                                ApiClient.getApiService(sessionManager).getProfile()
+                            } catch (_: Exception) {
+                                response.user
+                            }
+                        }
+
+                        val settings = syncedUser.accessibilitySettings ?: AccessibilitySettings()
+                        sessionManager.userName = syncedUser.name
+                        sessionManager.userEmail = syncedUser.email
+                        sessionManager.userType = syncedUser.userType ?: "public_user"
+                        sessionManager.xpPoints = syncedUser.xpPoints
+                        sessionManager.learningStreak = syncedUser.learningStreak
+                        sessionManager.largeText = settings.largeText
+                        sessionManager.highContrast = settings.highContrast
+                        sessionManager.voiceAssistant = settings.voiceAssistant
+
+                        withContext(Dispatchers.Main) {
+                            isLoading = false
+                            onAuthSuccess()
+                        }
+                    } catch (e: Exception) {
+                        withContext(Dispatchers.Main) {
+                            isLoading = false
+                            errorMessage = AuthErrorFormatter.format(e)
+                        }
+                    }
+                }
+            },
+            enabled = !isLoading,
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = MintPrimary,
+                contentColor = OnMintInk,
+                disabledContainerColor = MintPrimary.copy(alpha = 0.55f),
+                disabledContentColor = OnMintInk
+            ),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(52.dp)
+        ) {
+            if (isLoading) {
+                CircularProgressIndicator(
+                    color = OnMintInk,
+                    strokeWidth = 2.5.dp,
+                    modifier = Modifier.size(22.dp)
+                )
+            } else {
+                Text(
+                    text = if (isLoginMode) "LOGIN" else "CREATE ACCOUNT",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 15.sp,
+                    letterSpacing = 0.5.sp
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.height(16.dp))
+
+        TextButton(
+            onClick = {
+                isLoginMode = !isLoginMode
+                errorMessage = null
+            },
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .heightIn(min = 48.dp)
+        ) {
             Text(
                 text = if (isLoginMode) "Don't have an account? Sign Up" else "Already have an account? Login",
-                color = neonBlue,
+                color = MintPrimary,
                 fontSize = 14.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clickable { 
-                        isLoginMode = !isLoginMode
-                        errorMessage = null
-                    }
-                    .padding(8.dp)
+                fontWeight = FontWeight.SemiBold
             )
         }
     }
+}
+
+@Composable
+private fun AuthFieldLabel(label: String) {
+    Text(
+        text = label,
+        color = TextSecondary,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 6.dp)
+    )
 }

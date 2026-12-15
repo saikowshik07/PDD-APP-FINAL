@@ -1,6 +1,7 @@
 package com.example.signvisionai.ui.dashboard
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -8,16 +9,17 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.PanTool
+import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -25,7 +27,19 @@ import com.example.signvisionai.data.api.AccessibilitySettings
 import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.Translation
 import com.example.signvisionai.data.local.SessionManager
+import com.example.signvisionai.theme.BorderSlate
+import com.example.signvisionai.theme.CoralRed
+import com.example.signvisionai.theme.CoralSurface
+import com.example.signvisionai.theme.MintPrimary
+import com.example.signvisionai.theme.MintTint
+import com.example.signvisionai.theme.OnMintInk
+import com.example.signvisionai.theme.SecondaryBlue
+import com.example.signvisionai.theme.SurfaceSlate
+import com.example.signvisionai.theme.TextMuted
+import com.example.signvisionai.theme.TextPrimary
+import com.example.signvisionai.theme.TextSecondary
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -37,23 +51,15 @@ fun HomeScreen(
     var translationHistory by remember { mutableStateOf<List<Translation>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(true) }
 
-    // Read settings configurations
     val isHighContrast = sessionManager.highContrast
     val isLargeFont = sessionManager.largeText
 
-    val neonBlue = Color(0xFF38BDF8)
-    val neonPurple = Color(0xFFC084FC)
-    val neonPink = Color(0xFFF43F5E)
-    
-    val cardBg = if (isHighContrast) Color.Black else Color(0xFF1E293B)
-    val dividerColor = if (isHighContrast) Color.White else Color.DarkGray
-    
-    val headerFontSize = if (isLargeFont) 26.sp else 20.sp
-    val sectionFontSize = if (isLargeFont) 20.sp else 16.sp
-    val textFontSize = if (isLargeFont) 18.sp else 14.sp
+    val cardBg = if (isHighContrast) Color.Black else SurfaceSlate
+    val headerFontSize = if (isLargeFont) 25.sp else 21.sp
+    val sectionFontSize = if (isLargeFont) 19.sp else 16.sp
+    val textFontSize = if (isLargeFont) 17.sp else 14.sp
     val captionFontSize = if (isLargeFont) 14.sp else 12.sp
 
-    // Load authenticated profile and translation history on mount
     LaunchedEffect(Unit) {
         scope.launch {
             try {
@@ -73,14 +79,9 @@ fun HomeScreen(
                     // Keep cached profile details if profile sync fails temporarily
                 }
                 val history = api.getTranslationHistory()
-                translationHistory = history.take(5) // show top 5
-            } catch (e: Exception) {
-                // Fallback to local mock data if server offline
-                translationHistory = listOf(
-                    Translation("1", "user", "sign_to_text", "Sign: Hello", "Hello", 98.7, "Today"),
-                    Translation("2", "user", "text_to_sign", "Thank you", "Skeletal Bones", 100.0, "Yesterday"),
-                    Translation("3", "user", "sign_to_text", "Sign: Emergency", "Need Help", 99.1, "2 days ago")
-                )
+                translationHistory = history.take(5)
+            } catch (_: Exception) {
+                translationHistory = emptyList()
             } finally {
                 isLoadingHistory = false
             }
@@ -90,230 +91,235 @@ fun HomeScreen(
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        // Welcome and user avatar header
+        // User greeting header
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 8.dp)
+                    .padding(vertical = 4.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(54.dp)
+                        .size(48.dp)
                         .clip(CircleShape)
-                        .background(Brush.linearGradient(colors = listOf(neonBlue, neonPurple)))
+                        .background(MintPrimary)
                 ) {
                     Text(
                         text = (sessionManager.userName ?: "U").take(1).uppercase(),
-                        color = Color.White,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold
+                        color = OnMintInk,
+                        fontSize = 20.sp,
+                        fontWeight = FontWeight.ExtraBold
                     )
                 }
-                Spacer(modifier = Modifier.width(16.dp))
-                Column {
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Hello, ${sessionManager.userName ?: "User"}!",
-                        color = Color.White,
+                        text = "Hello, ${sessionManager.userName ?: "User"}",
+                        color = TextPrimary,
                         fontSize = headerFontSize,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Role: ${sessionManager.userType?.replace("_", " ")?.replaceFirstChar { it.uppercase() }}",
-                        color = Color.Gray,
+                        text = formatRoleLabel(sessionManager.userType),
+                        color = TextMuted,
                         fontSize = captionFontSize
                     )
                 }
             }
         }
 
-        // Gamified Metrics Card Grid
-        item {
-            Row(
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                // XP Card
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(Icons.Default.Star, contentDescription = "XP Points", tint = neonBlue, modifier = Modifier.size(28.dp))
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "XP Points", color = Color.Gray, fontSize = captionFontSize)
-                        Text(
-                            text = "${sessionManager.xpPoints} XP",
-                            color = Color.White,
-                            fontSize = sectionFontSize,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-
-                // Streaks Card
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.weight(1f)
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Icon(Icons.Default.Favorite, contentDescription = "Streak", tint = neonPurple, modifier = Modifier.size(28.dp))
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(text = "Streak Days", color = Color.Gray, fontSize = captionFontSize)
-                        Text(
-                            text = "${sessionManager.learningStreak} Days",
-                            color = Color.White,
-                            fontSize = sectionFontSize,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                }
-            }
-        }
-
-        // Feature Actions Shortcuts
+        // Prominent translation actions
         item {
             Text(
-                text = "Quick Accessibility Operations",
-                color = Color.White,
-                fontSize = sectionFontSize,
+                text = "TRANSLATE SIGNS",
+                color = TextMuted,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(vertical = 4.dp)
+                letterSpacing = 1.sp
             )
         }
 
         item {
-            Column(
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                HomeActionRow(
-                    title = "Sign to Text (Camera Translator)",
-                    subtitle = "Capture hand gestures via camera feed",
-                    icon = Icons.Default.PlayArrow,
-                    color = neonBlue,
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                PrimaryActionCard(
+                    title = "Sign to Text",
+                    subtitle = "Live ISL & ASL camera recognition",
+                    actionLabel = "Open Camera",
+                    icon = Icons.Default.Videocam,
+                    accentColor = MintPrimary,
+                    iconBg = MintTint,
                     cardBg = cardBg,
+                    titleSize = sectionFontSize,
+                    subtitleSize = captionFontSize,
                     onClick = { onNavigateToTab(DashboardTab.SIGN_TO_TEXT) }
                 )
-                HomeActionRow(
-                    title = "Text to Sign (Animations)",
-                    subtitle = "Type or speak to render skeletal actions",
-                    icon = Icons.Default.Build,
-                    color = neonPurple,
+
+                PrimaryActionCard(
+                    title = "Text to Sign",
+                    subtitle = "ISL & ASL sign reference player",
+                    actionLabel = "Open Translator",
+                    icon = Icons.Default.PanTool,
+                    accentColor = SecondaryBlue,
+                    iconBg = SurfaceSlate,
                     cardBg = cardBg,
+                    titleSize = sectionFontSize,
+                    subtitleSize = captionFontSize,
                     onClick = { onNavigateToTab(DashboardTab.TEXT_TO_SIGN) }
-                )
-                HomeActionRow(
-                    title = "Interactive Study Quizzes",
-                    subtitle = "Learn signs spelling and gain XP points",
-                    icon = Icons.Default.Star,
-                    color = neonBlue,
-                    cardBg = cardBg,
-                    onClick = { onNavigateToTab(DashboardTab.LEARNING) }
-                )
-                HomeActionRow(
-                    title = "Emergency SOS Panel",
-                    subtitle = "Emit alarm signals and trace locations",
-                    icon = Icons.Default.Warning,
-                    color = neonPink,
-                    cardBg = cardBg,
-                    onClick = { onNavigateToTab(DashboardTab.SOS) }
                 )
             }
         }
 
-        // Translation Logs Header
+        // Emergency SOS card
         item {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 10.dp),
+                    .heightIn(min = 64.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(CoralSurface)
+                    .border(1.dp, CoralRed, RoundedCornerShape(14.dp))
+                    .clickable { onNavigateToTab(DashboardTab.SOS) }
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(CoralRed.copy(alpha = 0.18f))
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Warning,
+                        contentDescription = null,
+                        tint = CoralRed,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Emergency SOS",
+                        color = TextPrimary,
+                        fontSize = 15.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = "Open emergency draft in WhatsApp",
+                        color = TextSecondary,
+                        fontSize = captionFontSize
+                    )
+                }
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = "Open SOS",
+                    tint = CoralRed,
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+        }
+
+        // Recent Translation History
+        item {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 6.dp),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Recent Translation History",
-                    color = Color.White,
-                    fontSize = sectionFontSize,
-                    fontWeight = FontWeight.Bold
+                    text = "RECENT TRANSLATIONS",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
                 )
                 if (isLoadingHistory) {
-                    CircularProgressIndicator(color = neonBlue, modifier = Modifier.size(16.dp))
+                    CircularProgressIndicator(
+                        color = MintPrimary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
 
-        // History Log Items list
         if (translationHistory.isEmpty() && !isLoadingHistory) {
             item {
-                Text(
-                    text = "No translation records logged yet.",
-                    color = Color.Gray,
-                    fontSize = textFontSize,
-                    modifier = Modifier.padding(vertical = 12.dp)
-                )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cardBg)
+                        .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
+                        .padding(16.dp)
+                ) {
+                    Text(
+                        text = "No translation records yet. Try Sign to Text or Text to Sign above.",
+                        color = TextMuted,
+                        fontSize = textFontSize
+                    )
+                }
             }
         } else {
             items(translationHistory) { item ->
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(cardBg)
+                        .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (item.sourceType == "sign_to_text") neonBlue.copy(alpha = 0.15f)
-                                        else neonPurple.copy(alpha = 0.15f)
-                                    )
-                            ) {
-                                Icon(
-                                    imageVector = if (item.sourceType == "sign_to_text") Icons.Default.PlayArrow else Icons.Default.Build,
-                                    contentDescription = null,
-                                    tint = if (item.sourceType == "sign_to_text") neonBlue else neonPurple,
-                                    modifier = Modifier.size(18.dp)
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (item.sourceType == "sign_to_text") MintTint else Color(0xFF1C263D)
                                 )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Text(text = item.sourceContent, color = Color.White, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
-                                Text(text = "Translated: ${item.translatedContent}", color = Color.LightGray, fontSize = captionFontSize)
-                            }
-                        }
-                        Column(horizontalAlignment = Alignment.End) {
-                            Text(
-                                text = "${String.format("%.1f", item.confidence)}% Acc",
-                                color = if (item.confidence >= 90.0) Color(0xFF10B981) else Color(0xFFFBBF24),
-                                fontSize = captionFontSize,
-                                fontWeight = FontWeight.Bold
+                        ) {
+                            Icon(
+                                imageVector = if (item.sourceType == "sign_to_text") Icons.Default.Videocam else Icons.Default.PanTool,
+                                contentDescription = null,
+                                tint = if (item.sourceType == "sign_to_text") MintPrimary else SecondaryBlue,
+                                modifier = Modifier.size(20.dp)
                             )
-                            Text(text = item.createdAt ?: "", color = Color.Gray, fontSize = 10.sp)
+                        }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Text(
+                                text = item.translatedContent,
+                                color = TextPrimary,
+                                fontSize = textFontSize,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            Text(
+                                text = item.sourceContent,
+                                color = TextMuted,
+                                fontSize = captionFontSize
+                            )
                         }
                     }
+                    Text(
+                        text = "${String.format(Locale.US, "%.0f", item.confidence)}%",
+                        color = MintPrimary,
+                        fontSize = captionFontSize,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             }
         }
@@ -321,42 +327,81 @@ fun HomeScreen(
 }
 
 @Composable
-fun HomeActionRow(
+private fun PrimaryActionCard(
     title: String,
     subtitle: String,
+    actionLabel: String,
     icon: ImageVector,
-    color: Color,
+    accentColor: Color,
+    iconBg: Color,
     cardBg: Color,
+    titleSize: androidx.compose.ui.unit.TextUnit,
+    subtitleSize: androidx.compose.ui.unit.TextUnit,
     onClick: () -> Unit
 ) {
-    ElevatedCard(
-        colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
-        shape = RoundedCornerShape(12.dp),
+    Row(
         modifier = Modifier
             .fillMaxWidth()
+            .heightIn(min = 84.dp)
+            .clip(RoundedCornerShape(16.dp))
+            .background(cardBg)
+            .border(1.dp, BorderSlate, RoundedCornerShape(16.dp))
             .clickable { onClick() }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
+        Box(
+            contentAlignment = Alignment.Center,
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+                .size(52.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(iconBg)
+                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(color.copy(alpha = 0.15f))
-            ) {
-                Icon(imageVector = icon, contentDescription = null, tint = color, modifier = Modifier.size(24.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(26.dp)
+            )
+        }
+        Spacer(modifier = Modifier.width(16.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                color = TextPrimary,
+                fontSize = titleSize,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = subtitle,
+                color = TextMuted,
+                fontSize = subtitleSize
+            )
+            Spacer(modifier = Modifier.height(6.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = actionLabel,
+                    color = accentColor,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
+                    contentDescription = null,
+                    tint = accentColor,
+                    modifier = Modifier.size(14.dp)
+                )
             }
-            Spacer(modifier = Modifier.width(16.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(text = title, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text(text = subtitle, color = Color.Gray, fontSize = 12.sp)
-            }
-            Icon(Icons.Default.PlayArrow, contentDescription = "Open", tint = Color.DarkGray, modifier = Modifier.size(20.dp))
         }
     }
+}
+
+private fun formatRoleLabel(rawType: String?): String = when (rawType?.lowercase()) {
+    "deaf_user" -> "Deaf/Mute User"
+    "student" -> "Student/Learner"
+    "teacher" -> "Instructor/Teacher"
+    else -> "General Public"
 }

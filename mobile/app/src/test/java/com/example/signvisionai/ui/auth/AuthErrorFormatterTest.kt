@@ -47,8 +47,10 @@ class AuthErrorFormatterTest {
     }
 
     @Test
-    fun formatsTimeoutWithHelpfulRetryMessage() {
-        val msg = AuthErrorFormatter.format(SocketTimeoutException("timeout"))
-        assertTrue(msg.contains("timed out"))
+    fun formatsTimeoutAndNetworkErrorsConcise() {
+        val timeoutMsg = AuthErrorFormatter.format(SocketTimeoutException("timeout"))
+        assertTrue(timeoutMsg.contains("Can’t connect"))
+        val hostMsg = AuthErrorFormatter.format(java.net.UnknownHostException("offline"))
+        assertTrue(hostMsg.contains("Can’t connect. Try again."))
     }
 }

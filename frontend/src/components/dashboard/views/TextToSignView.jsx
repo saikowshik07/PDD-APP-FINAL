@@ -1,293 +1,404 @@
-import React, { useState, useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { API_URL, currentTimestamp, fetchSignSequence, makeAPIRequest } from '../../../utils/api';
 import Avatar2D from '../../Avatar2D';
 
-const GLOSSARY = [
-  'hello','hi','thank_you','help','emergency','food','water','yes','no',
-  'stop','ok','fine','please','sorry','good_morning','good_night','love','friend','doctor','hospital'
-];
+const ISL_LETTERS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('');
+const ASL_LETTERS = 'ABCDEFGHIKLMNOPQRSTUVWXY'.split('');
 
-const SPEED_OPTIONS = [0.5, 1.0, 1.5];
+function buildLocalFallbackSequence(language, rawText) {
+  const cleanLang = String(language).toUpperCase() === 'ASL' ? 'ASL' : 'ISL';
+  const supported = new Set(cleanLang === 'ASL' ? ASL_LETTERS : ISL_LETTERS);
+  const missingWords = [];
+  const unsupported = [];
+  const steps = [];
 
-export default function TextToSignView({
-  getTranslation,
-  currentLanguage,
-  ttsInput,
-  setTtsInput,
-  ttsDecomposition,
-  ttsSpeedRate,
-  setTtsSpeedRate,
-  ttsActiveGesture,
-  setTtsActiveGesture,
-  ttsAvatarGender,
-  setTtsAvatarGender,
-  ttsCaption,
-  isPlaying,
-  isPaused,
-  ttsQueue,
-  handleTextTranslationSubmit,
-  handlePauseToggle,
-  handleStopAnimation,
-  handleReplayAnimation,
-  animatePredefinedSign
-}) {
-  const [isMobile, setIsMobile] = useState(window.innerWidth <= 820);
-
-  useEffect(() => {
-    const onResize = () => setIsMobile(window.innerWidth <= 820);
-    window.addEventListener('resize', onResize);
-    return () => window.removeEventListener('resize', onResize);
-  }, []);
-
-  const currentLabel = ttsCaption || (ttsActiveGesture !== 'default'
-    ? ttsActiveGesture.replace(/_/g, ' ').toUpperCase()
-    : 'IDLE');
-
-  const isActive = ttsActiveGesture !== 'default';
-
-  // ── Mobile ───────────────────────────────────────────────────────────────
-  if (isMobile) {
-    return (
-      <div id="dash-text-to-sign" style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-        <h1 className="workspace-title" style={{ fontSize: '20px', marginBottom: '0' }}>
-          {getTranslation(currentLanguage, 'text_to_sign')}
-        </h1>
-
-        {/* Input card */}
-        <div className="glass-card" style={{ padding: '16px' }}>
-          <div style={{ display: 'flex', gap: '8px' }}>
-            <div style={{ position: 'relative', flex: 1 }}>
-              <input
-                type="text"
-                className="form-input"
-                style={{ paddingLeft: '36px', fontSize: '15px' }}
-                placeholder="Type a sign word..."
-                value={ttsInput}
-                onChange={(e) => setTtsInput(e.target.value)}
-                onKeyDown={(e) => e.key === 'Enter' && handleTextTranslationSubmit()}
-              />
-              <i className="fa-solid fa-pen-nib" style={{ position: 'absolute', left: '12px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: '13px' }} />
-            </div>
-            <button
-              className="btn-primary"
-              style={{ padding: '0 18px', display: 'flex', alignItems: 'center', gap: '6px' }}
-              onClick={handleTextTranslationSubmit}
-              disabled={isPlaying && !isPaused}
-            >
-              <i className="fa-solid fa-play" /> Sign
-            </button>
-          </div>
-
-          {ttsQueue.length > 0 && (
-            <div style={{ display: 'flex', gap: '7px', marginTop: '10px' }}>
-              <button className="btn-secondary" style={{ flex: 1, padding: '8px', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }} onClick={handlePauseToggle}>
-                <i className={`fa-solid ${isPaused ? 'fa-play' : 'fa-pause'}`} />
-                {isPaused ? 'Resume' : 'Pause'}
-              </button>
-              <button className="btn-secondary" style={{ flex: 1, padding: '8px', color: 'var(--accent-red)', borderColor: 'rgba(255,42,95,0.2)', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }} onClick={handleStopAnimation}>
-                <i className="fa-solid fa-stop" /> Stop
-              </button>
-              <button className="btn-secondary" style={{ flex: 1, padding: '8px', color: 'var(--accent-cyan)', fontSize: '12px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }} onClick={handleReplayAnimation}>
-                <i className="fa-solid fa-rotate-right" /> Replay
-              </button>
-            </div>
-          )}
-        </div>
-
-        {/* Avatar viewport */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, border: '1.5px solid rgba(0,240,255,0.12)', background: 'rgba(4,4,10,0.95)', height: '360px' }}>
-          <div style={{ background: 'rgba(6,6,14,0.98)', borderBottom: '1px solid rgba(0,240,255,0.1)', padding: '10px 14px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <span style={{ width: '6px', height: '6px', borderRadius: '50%', background: 'var(--accent-green)', boxShadow: '0 0 6px var(--accent-green)', display: 'inline-block' }} />
-              <span style={{ fontSize: '11px', fontWeight: 'bold', color: 'var(--accent-cyan)', letterSpacing: '1px' }}>AI PRESENTER</span>
-            </div>
-            <div style={{ display: 'flex', gap: '6px' }}>
-              <button className={`btn-secondary ${ttsAvatarGender === 'male' ? 'active' : ''}`} style={{ padding: '3px 8px', fontSize: '10px', background: ttsAvatarGender === 'male' ? 'rgba(0,240,255,0.1)' : 'rgba(6,6,12,0.8)', borderColor: ttsAvatarGender === 'male' ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.08)' }} onClick={() => setTtsAvatarGender('male')}>M</button>
-              <button className={`btn-secondary ${ttsAvatarGender === 'female' ? 'active' : ''}`} style={{ padding: '3px 8px', fontSize: '10px', background: ttsAvatarGender === 'female' ? 'rgba(112,0,255,0.12)' : 'rgba(6,6,12,0.8)', borderColor: ttsAvatarGender === 'female' ? 'var(--accent-purple)' : 'rgba(255,255,255,0.08)' }} onClick={() => setTtsAvatarGender('female')}>F</button>
-            </div>
-          </div>
-          <div style={{ flex: 1, position: 'relative', background: 'radial-gradient(ellipse at 50% 30%, #0d0d2a 0%, #050508 100%)' }}>
-            <Avatar2D gesture={ttsActiveGesture} speedRate={ttsSpeedRate} />
-            <div style={{ position: 'absolute', top: '10px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(4,4,14,0.88)', border: `1px solid ${isActive ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.06)'}`, color: isActive ? 'var(--accent-cyan)' : 'var(--text-muted)', padding: '4px 14px', borderRadius: '18px', fontSize: '11px', fontWeight: 'bold', letterSpacing: '1.2px', fontFamily: 'monospace', pointerEvents: 'none', whiteSpace: 'nowrap' }}>
-              {currentLabel}
-            </div>
-            <button className="btn-secondary" style={{ position: 'absolute', bottom: '10px', left: '10px', padding: '4px 9px', fontSize: '10px', background: 'rgba(4,4,10,0.8)', border: '1px solid rgba(255,255,255,0.08)' }} onClick={() => animatePredefinedSign('default')}>
-              <i className="fa-solid fa-arrow-rotate-left" /> Rest
-            </button>
-          </div>
-          {ttsDecomposition && (
-            <div style={{ background: 'rgba(0,0,0,0.5)', borderTop: '1px solid rgba(0,240,255,0.1)', padding: '7px 12px', fontSize: '11px', fontFamily: 'monospace', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '7px', flexShrink: 0 }}>
-              <i className="fa-solid fa-code-fork" />
-              <span style={{ wordBreak: 'break-word' }}>{ttsDecomposition}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Signs glossary + speed */}
-        <div className="glass-card" style={{ padding: '16px' }}>
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: '10px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '7px' }}>
-              <i className="fa-solid fa-book-open" style={{ color: 'var(--accent-purple)', fontSize: '14px' }} />
-              <span style={{ fontSize: '13px', fontWeight: 'bold' }}>Signs</span>
-            </div>
-            <div style={{ display: 'flex', gap: '5px' }}>
-              {SPEED_OPTIONS.map(s => (
-                <button key={s} className="btn-secondary" style={{ padding: '3px 7px', fontSize: '11px', background: ttsSpeedRate === s ? 'rgba(0,240,255,0.08)' : 'transparent', borderColor: ttsSpeedRate === s ? 'var(--accent-cyan)' : 'var(--border-color)', color: ttsSpeedRate === s ? 'var(--accent-cyan)' : 'var(--text-secondary)' }} onClick={() => setTtsSpeedRate(s)}>{s}x</button>
-              ))}
-            </div>
-          </div>
-          <div style={{ display: 'flex', gap: '6px', flexWrap: 'wrap' }}>
-            {GLOSSARY.map(g => (
-              <button key={g} className={`btn-secondary ${ttsActiveGesture === g ? 'active' : ''}`}
-                style={{ padding: '6px 12px', fontSize: '12px', borderRadius: '8px', background: ttsActiveGesture === g ? 'rgba(112,0,255,0.12)' : 'rgba(255,255,255,0.02)', borderColor: ttsActiveGesture === g ? 'var(--accent-purple)' : 'var(--border-color)', color: ttsActiveGesture === g ? '#fff' : 'var(--text-secondary)', fontWeight: ttsActiveGesture === g ? 'bold' : 'normal' }}
-                onClick={() => animatePredefinedSign(g)}
-              >
-                {getTranslation(currentLanguage, g)}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
+  for (const word of rawText.trim().split(/\s+/).filter(Boolean)) {
+    const lettersOnly = word.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (lettersOnly.length > 1 && !missingWords.includes(word)) {
+      missingWords.push(word);
+    }
+    for (const ch of word.toUpperCase()) {
+      if (supported.has(ch)) {
+        steps.push({
+          label: ch,
+          kind: 'fingerspell_reference',
+          language: cleanLang,
+          media_url: `/sign-media/${cleanLang.toLowerCase()}/${ch}.jpg`,
+          verified_motion: false
+        });
+      } else if (/[A-Z0-9]/.test(ch) && !unsupported.includes(ch)) {
+        unsupported.push(ch);
+      }
+    }
   }
 
-  // ── Desktop ──────────────────────────────────────────────────────────────
+  return {
+    language: cleanLang,
+    input: rawText.trim(),
+    mode: steps.length > 0 ? 'fingerspelling_reference' : 'unsupported',
+    verified_word_animations: [],
+    missing_word_animations: missingWords,
+    unsupported_characters: unsupported,
+    supported_letters: Array.from(supported),
+    steps
+  };
+}
+
+export default function TextToSignView({ onHistoryAdded }) {
+  const [selectedLanguage, setSelectedLanguage] = useState('ISL');
+  const [inputText, setInputText] = useState('');
+  const [activeSequence, setActiveSequence] = useState(null);
+  const [stepIndex, setStepIndex] = useState(-1);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [statusNotice, setStatusNotice] = useState('Choose ISL or ASL, type a phrase such as "Hello" or "Thank you", then tap Translate.');
+
+  const timerRef = useRef(null);
+  const playIdRef = useRef(0);
+
+  const stopPlayback = (clearPlan = true) => {
+    playIdRef.current += 1;
+    if (timerRef.current) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setIsPlaying(false);
+    setStepIndex(-1);
+    if (clearPlan) {
+      setActiveSequence(null);
+    }
+  };
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current) window.clearTimeout(timerRef.current);
+    };
+  }, []);
+
+  const runSequenceTimeline = (plan) => {
+    stopPlayback(false);
+    setActiveSequence(plan);
+
+    if (!plan.steps || plan.steps.length === 0) {
+      const skipped = plan.unsupported_characters?.length
+        ? plan.unsupported_characters.join(', ')
+        : plan.input;
+      setStatusNotice(`Cannot play in ${plan.language}: unsupported (${skipped}).`);
+      return;
+    }
+
+    const runId = ++playIdRef.current;
+    setIsPlaying(true);
+
+    if (plan.missing_word_animations?.length > 0) {
+      setStatusNotice(
+        `Word-level motion missing for ${plan.language} (${plan.missing_word_animations.join(', ')}); playing Fingerspelling with verified Sign references.`
+      );
+    } else {
+      setStatusNotice(`Playing ${plan.language} Fingerspelling with verified Sign references.`);
+    }
+
+    const advance = (idx) => {
+      if (playIdRef.current !== runId) return;
+      if (idx >= plan.steps.length) {
+        setIsPlaying(false);
+        return;
+      }
+      setStepIndex(idx);
+      timerRef.current = window.setTimeout(() => {
+        advance(idx + 1);
+      }, 950);
+    };
+
+    advance(0);
+  };
+
+  const handleTranslate = async (overrideText = null) => {
+    const raw = (overrideText !== null ? overrideText : inputText).trim();
+    if (!raw) {
+      stopPlayback(true);
+      setStatusNotice('Enter text first (for example: Hello or Thank you).');
+      return;
+    }
+    if (overrideText !== null) {
+      setInputText(raw);
+    }
+
+    let plan;
+    try {
+      plan = await fetchSignSequence(selectedLanguage, raw);
+    } catch {
+      plan = buildLocalFallbackSequence(selectedLanguage, raw);
+    }
+
+    runSequenceTimeline(plan);
+
+    if (plan.steps?.length > 0) {
+      try {
+        const saved = await makeAPIRequest('/api/translations', 'POST', {
+          source_type: 'text_to_sign',
+          source_content: `${plan.language}: ${raw}`,
+          translated_content: `Fingerspelling: ${plan.steps.map((s) => s.label).join(' ')}`,
+          confidence: 100
+        });
+        onHistoryAdded?.(saved.data || {
+          id: currentTimestamp(),
+          source_content: `${plan.language}: ${raw}`,
+          translated_content: `Fingerspelling: ${plan.steps.map((s) => s.label).join(' ')}`,
+          confidence: 100
+        });
+      } catch {
+        // Keep playback smooth even if logging fails
+      }
+    }
+  };
+
+  const handleLanguageSwitch = (nextLang) => {
+    if (nextLang === selectedLanguage) return;
+    setSelectedLanguage(nextLang);
+    stopPlayback(true);
+    setStatusNotice(`Switched to ${nextLang}. Tap Translate to play verified ${nextLang} Fingerspelling references.`);
+  };
+
+  const currentStep = activeSequence?.steps?.[stepIndex] || null;
+  const activeLang = activeSequence?.language || selectedLanguage;
+  const stageBadge = currentStep
+    ? currentStep.verified_motion
+      ? `${activeLang} • Verified Motion`
+      : `${activeLang} • Fingerspelling`
+    : `${activeLang} Stage`;
+
   return (
-    <div id="dash-text-to-sign">
-      <h1 className="workspace-title">{getTranslation(currentLanguage, 'text_to_sign')}</h1>
-      <p className="workspace-subtitle" style={{ marginBottom: '22px' }}>
-        Translate text into real-time 3D sign language — powered by an AI human presenter.
-      </p>
+    <section aria-label="Text to Sign Translator" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+      <div>
+        <h1 style={{ margin: 0, fontSize: '1.4rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+          Text to Sign
+        </h1>
+        <p style={{ margin: '4px 0 0', fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+          Stylized human presenter synchronized with verified {selectedLanguage} Sign references.
+        </p>
+      </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1.55fr', gap: '24px', alignItems: 'stretch', minHeight: '620px' }}>
+      {/* Language Toggle */}
+      <div className="sv-segmented" role="tablist" aria-label="Text to Sign Language">
+        {['ISL', 'ASL'].map((lang) => (
+          <button
+            key={lang}
+            type="button"
+            role="tab"
+            aria-selected={selectedLanguage === lang}
+            className={`sv-segmented-btn ${selectedLanguage === lang ? 'is-active' : ''}`}
+            onClick={() => handleLanguageSwitch(lang)}
+          >
+            {lang}
+          </button>
+        ))}
+      </div>
 
-        {/* Left: controls */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Phrase Input */}
+      <form
+        className="sv-card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          handleTranslate();
+        }}
+        style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}
+      >
+        <label className="sv-section-label" htmlFor="tts-phrase-input">
+          Phrase to Translate
+        </label>
+        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+          <input
+            id="tts-phrase-input"
+            type="text"
+            className="sv-input sv-input-ink"
+            style={{ flex: '1 1 240px' }}
+            value={inputText}
+            onChange={(e) => {
+              setInputText(e.target.value);
+              if (isPlaying || activeSequence) stopPlayback(true);
+            }}
+            placeholder="Enter text (e.g. Hello, Thank you)..."
+          />
+          <button type="submit" className="sv-btn-primary" style={{ minWidth: '132px' }}>
+            Translate
+          </button>
+        </div>
 
-          {/* Text input */}
-          <div className="glass-card" style={{ padding: '22px' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginBottom: '14px' }}>
-              <i className="fa-solid fa-keyboard" style={{ color: 'var(--accent-cyan)', fontSize: '20px' }} />
-              <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 'bold' }}>{getTranslation(currentLanguage, 'text_input_translator')}</h3>
+        <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>Quick phrases:</span>
+          {['Hello', 'Thank you', 'Help'].map((phrase) => (
+            <button
+              key={phrase}
+              type="button"
+              className="sv-btn-secondary"
+              style={{ minHeight: '34px', padding: '5px 12px', fontSize: '0.82rem' }}
+              onClick={() => handleTranslate(phrase)}
+            >
+              {phrase}
+            </button>
+          ))}
+        </div>
+      </form>
+
+      {/* Avatar + Reference Synchronized Stage */}
+      <div
+        className="sv-card"
+        style={{
+          borderColor: isPlaying ? 'var(--mint-primary)' : 'var(--border-slate)',
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '14px'
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '10px', flexWrap: 'wrap' }}>
+          <span
+            style={{
+              padding: '5px 11px',
+              borderRadius: '8px',
+              background: currentStep ? 'var(--mint-tint)' : 'var(--bg-ink)',
+              color: currentStep ? 'var(--mint-primary)' : 'var(--text-secondary)',
+              fontSize: '0.78rem',
+              fontWeight: 700
+            }}
+          >
+            {stageBadge}
+          </span>
+
+          {activeSequence?.steps?.length > 0 && (
+            <span style={{ fontSize: '0.84rem', fontWeight: 700, color: 'var(--text-secondary)' }}>
+              Step {Math.max(1, stepIndex + 1)} / {activeSequence.steps.length}
+            </span>
+          )}
+        </div>
+
+        <div className="sv-grid-tts-stage">
+          {/* Left: Stylized Human Presenter */}
+          <div
+            style={{
+              background: 'var(--bg-ink)',
+              border: '1px solid var(--border-slate)',
+              borderRadius: '12px',
+              padding: '10px',
+              minHeight: '280px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'space-between'
+            }}
+          >
+            <Avatar2D language={activeLang} token={currentStep?.label || null} />
+            <div
+              style={{
+                padding: '3px 10px',
+                borderRadius: '6px',
+                background: 'var(--surface-slate)',
+                fontSize: '0.76rem',
+                fontWeight: 700,
+                color: currentStep ? 'var(--mint-primary)' : 'var(--text-secondary)'
+              }}
+            >
+              {currentStep ? `${activeLang} Human Presenter • '${currentStep.label}'` : `${activeLang} Human Presenter`}
             </div>
-
-            <p style={{ margin: '0 0 14px 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {getTranslation(currentLanguage, 'type_english')}
-            </p>
-
-            <div style={{ display: 'flex', gap: '9px' }}>
-              <div style={{ position: 'relative', flex: 1 }}>
-                <input
-                  type="text"
-                  className="form-input"
-                  style={{ paddingLeft: '38px', fontSize: '14px' }}
-                  placeholder="hello, thank you, water, emergency..."
-                  value={ttsInput}
-                  onChange={(e) => setTtsInput(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && handleTextTranslationSubmit()}
-                />
-                <i className="fa-solid fa-pen-nib" style={{ position: 'absolute', left: '13px', top: '50%', transform: 'translateY(-50%)', color: 'var(--text-muted)', fontSize: '13px' }} />
-              </div>
-              <button className="btn-primary" style={{ padding: '0 20px', display: 'flex', alignItems: 'center', gap: '7px', whiteSpace: 'nowrap' }} onClick={handleTextTranslationSubmit} disabled={isPlaying && !isPaused}>
-                <i className="fa-solid fa-play" />
-                <span>{getTranslation(currentLanguage, 'translate_to_sign')}</span>
-              </button>
-            </div>
-
-            {ttsQueue.length > 0 && (
-              <div style={{ display: 'flex', gap: '8px', marginTop: '11px', flexWrap: 'wrap' }}>
-                <button className="btn-secondary" style={{ padding: '7px 14px', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px' }} onClick={handlePauseToggle}>
-                  <i className={`fa-solid ${isPaused ? 'fa-play' : 'fa-pause'}`} />
-                  {isPaused ? 'Resume' : 'Pause'}
-                </button>
-                <button className="btn-secondary" style={{ padding: '7px 14px', color: 'var(--accent-red)', borderColor: 'rgba(255,42,95,0.2)', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px' }} onClick={handleStopAnimation}>
-                  <i className="fa-solid fa-stop" /> Stop
-                </button>
-                <button className="btn-secondary" style={{ padding: '7px 14px', color: 'var(--accent-cyan)', fontSize: '12px', display: 'flex', alignItems: 'center', gap: '5px' }} onClick={handleReplayAnimation}>
-                  <i className="fa-solid fa-rotate-right" /> Replay
-                </button>
-              </div>
-            )}
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '14px' }}>
-              <span style={{ fontSize: '11px', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>Playback Speed:</span>
-              <div style={{ display: 'flex', gap: '6px' }}>
-                {SPEED_OPTIONS.map(s => (
-                  <button key={s} className="btn-secondary" style={{ padding: '4px 11px', fontSize: '11px', borderRadius: '8px', background: ttsSpeedRate === s ? 'rgba(0,240,255,0.08)' : 'rgba(255,255,255,0.02)', borderColor: ttsSpeedRate === s ? 'var(--accent-cyan)' : 'var(--border-color)', color: ttsSpeedRate === s ? 'var(--accent-cyan)' : 'var(--text-secondary)' }} onClick={() => setTtsSpeedRate(s)}>{s}x</button>
-                ))}
-              </div>
-            </div>
-
-            {ttsDecomposition && (
-              <div style={{ marginTop: '14px', background: 'rgba(0,0,0,0.25)', padding: '10px 14px', borderRadius: '8px', border: '1px solid rgba(0,240,255,0.15)', fontSize: '12px', fontFamily: 'monospace', color: 'var(--accent-cyan)', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                <i className="fa-solid fa-code-fork" />
-                <span>{ttsDecomposition}</span>
-              </div>
-            )}
           </div>
 
-          {/* Glossary */}
-          <div className="glass-card" style={{ padding: '22px', flex: 1, display: 'flex', flexDirection: 'column' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                <i className="fa-solid fa-book-open" style={{ color: 'var(--accent-purple)', fontSize: '20px' }} />
-                <h3 style={{ margin: 0, fontSize: '15px', fontWeight: 'bold' }}>{getTranslation(currentLanguage, 'preloaded_glossary')}</h3>
-              </div>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)' }}>{GLOSSARY.length} signs</span>
-            </div>
-            <p style={{ margin: '0 0 12px 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
-              {getTranslation(currentLanguage, 'select_expressions')}
-            </p>
-            <div style={{ display: 'flex', gap: '7px', flexWrap: 'wrap', overflowY: 'auto', flex: 1 }}>
-              {GLOSSARY.map(g => (
-                <button key={g} className={`btn-secondary ${ttsActiveGesture === g ? 'active' : ''}`}
-                  style={{ padding: '7px 14px', fontSize: '12px', borderRadius: '10px', background: ttsActiveGesture === g ? 'rgba(112,0,255,0.12)' : 'rgba(255,255,255,0.02)', borderColor: ttsActiveGesture === g ? 'var(--accent-purple)' : 'var(--border-color)', color: ttsActiveGesture === g ? '#fff' : 'var(--text-secondary)', fontWeight: ttsActiveGesture === g ? 'bold' : 'normal', transition: 'all 0.2s' }}
-                  onClick={() => animatePredefinedSign(g)}
+          {/* Right: Verified Sign Reference Card */}
+          <div
+            style={{
+              background: 'var(--bg-ink)',
+              border: '1px solid var(--border-slate)',
+              borderRadius: '12px',
+              padding: '10px',
+              minHeight: '280px',
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+              position: 'relative'
+            }}
+          >
+            {currentStep ? (
+              <>
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '8px',
+                    left: '8px',
+                    padding: '4px 9px',
+                    borderRadius: '6px',
+                    background: 'rgba(11, 16, 32, 0.88)',
+                    border: '1px solid var(--border-slate)',
+                    fontSize: '0.74rem',
+                    fontWeight: 700,
+                    color: 'var(--text-primary)'
+                  }}
                 >
-                  {getTranslation(currentLanguage, g)}
-                </button>
-              ))}
-            </div>
+                  Sign reference: {currentStep.language} &apos;{currentStep.label}&apos;
+                </span>
+                <img
+                  src={`${API_URL}${currentStep.media_url}`}
+                  alt={`${currentStep.language} sign reference for ${currentStep.label}`}
+                  style={{ maxWidth: '100%', maxHeight: '235px', objectFit: 'contain', borderRadius: '8px' }}
+                />
+              </>
+            ) : (
+              <p style={{ margin: 0, textAlign: 'center', color: 'var(--text-muted)', fontSize: '0.88rem', padding: '16px' }}>
+                Enter text and tap Translate to view verified {selectedLanguage} Sign references beside the presenter.
+              </p>
+            )}
           </div>
         </div>
 
-        {/* Right: avatar viewport */}
-        <div className="glass-card" style={{ display: 'flex', flexDirection: 'column', overflow: 'hidden', padding: 0, border: '1.5px solid rgba(0,240,255,0.12)', background: 'rgba(4,4,10,0.95)', position: 'relative' }}>
-
-          {/* Header */}
-          <div style={{ background: 'rgba(6,6,14,0.98)', borderBottom: '1px solid rgba(0,240,255,0.1)', padding: '14px 18px', display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexShrink: 0 }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-              <span style={{ width: '7px', height: '7px', borderRadius: '50%', background: 'var(--accent-green)', boxShadow: '0 0 8px var(--accent-green)', display: 'inline-block' }} />
-              <span style={{ fontSize: '12px', fontWeight: 'bold', color: 'var(--accent-cyan)', letterSpacing: '1px' }}>AI HUMAN PRESENTER</span>
+        {/* Synchronized Sequence Pills */}
+        {activeSequence?.steps?.length > 0 && (
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }} aria-label="Fingerspelling timeline">
+              {activeSequence.steps.map((step, idx) => {
+                const isActive = idx === stepIndex;
+                return (
+                  <button
+                    key={`${step.label}-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      stopPlayback(false);
+                      setStepIndex(idx);
+                    }}
+                    style={{
+                      minWidth: '34px',
+                      height: '34px',
+                      padding: '0 8px',
+                      borderRadius: '8px',
+                      border: `1px solid ${isActive ? 'var(--mint-primary)' : 'var(--border-slate)'}`,
+                      background: isActive ? 'var(--mint-primary)' : 'var(--surface-elevated)',
+                      color: isActive ? 'var(--on-mint-ink)' : 'var(--text-secondary)',
+                      fontWeight: 800,
+                      fontSize: '0.85rem',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {step.label}
+                  </button>
+                );
+              })}
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-              <span style={{ fontSize: '10px', color: 'var(--text-muted)', fontFamily: 'monospace' }}>
-                {ttsAvatarGender.toUpperCase()} · ACTIVE RIG
-              </span>
-              <button className={`btn-secondary ${ttsAvatarGender === 'male' ? 'active' : ''}`} style={{ padding: '5px 11px', fontSize: '11px', background: ttsAvatarGender === 'male' ? 'rgba(0,240,255,0.1)' : 'rgba(6,6,12,0.8)', borderColor: ttsAvatarGender === 'male' ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.08)' }} onClick={() => setTtsAvatarGender('male')}>
-                <i className="fa-solid fa-user-tie" /> Male
-              </button>
-              <button className={`btn-secondary ${ttsAvatarGender === 'female' ? 'active' : ''}`} style={{ padding: '5px 11px', fontSize: '11px', background: ttsAvatarGender === 'female' ? 'rgba(112,0,255,0.12)' : 'rgba(6,6,12,0.8)', borderColor: ttsAvatarGender === 'female' ? 'var(--accent-purple)' : 'rgba(255,255,255,0.08)' }} onClick={() => setTtsAvatarGender('female')}>
-                <i className="fa-solid fa-user-nurse" /> Female
-              </button>
-            </div>
-          </div>
 
-          {/* 3D canvas area */}
-          <div style={{ flex: 1, position: 'relative', background: 'radial-gradient(ellipse at 50% 28%, #0d0d2a 0%, #050508 100%)', overflow: 'hidden', minHeight: '500px' }}>
-            <Avatar2D gesture={ttsActiveGesture} speedRate={ttsSpeedRate} />
-
-            {/* Sign label overlay */}
-            <div style={{ position: 'absolute', top: '14px', left: '50%', transform: 'translateX(-50%)', background: 'rgba(4,4,14,0.88)', border: `1px solid ${isActive ? 'var(--accent-cyan)' : 'rgba(255,255,255,0.06)'}`, color: isActive ? 'var(--accent-cyan)' : 'var(--text-muted)', padding: '6px 18px', borderRadius: '22px', fontSize: '12px', fontWeight: 'bold', letterSpacing: '1.5px', fontFamily: 'monospace', pointerEvents: 'none', boxShadow: isActive ? '0 0 18px rgba(0,240,255,0.22)' : 'none', whiteSpace: 'nowrap' }}>
-              {currentLabel}
-            </div>
-
-            {/* Rest pose button */}
-            <button className="btn-secondary" style={{ position: 'absolute', bottom: '14px', left: '14px', padding: '6px 11px', fontSize: '11px', background: 'rgba(4,4,10,0.82)', border: '1px solid rgba(255,255,255,0.08)' }} onClick={() => animatePredefinedSign('default')} title="Return to rest pose">
-              <i className="fa-solid fa-arrow-rotate-left" /> Rest Pose
+            <button
+              type="button"
+              className="sv-btn-secondary"
+              onClick={() => runSequenceTimeline(activeSequence)}
+            >
+              Replay {activeLang} Sequence
             </button>
           </div>
-        </div>
+        )}
+
+        <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--text-secondary)' }}>{statusNotice}</p>
+
+        {activeSequence?.unsupported_characters?.length > 0 && (
+          <div className="sv-alert-error" role="status">
+            Unsupported in {activeSequence.language} (skipped): {activeSequence.unsupported_characters.join(', ')}
+          </div>
+        )}
       </div>
-    </div>
+    </section>
   );
 }

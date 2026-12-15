@@ -1,5 +1,7 @@
+
 /**
  * SignVision AI — Production Express Backend
+ * 
  * Supabase primary DB with flat-file fallback when credentials are absent.
  */
 
@@ -100,17 +102,19 @@ function writeDB(data) {
 // ---------------------------------------------------------------------------
 // Middleware
 // ---------------------------------------------------------------------------
-const allowedOrigins = (process.env.ALLOWED_ORIGINS
+const defaultDevOrigins = [
+    'http://localhost:5000',
+    'http://127.0.0.1:5000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+    'http://localhost:5174',
+    'http://localhost:4173',
+    'http://127.0.0.1:4173'
+];
+const configuredOrigins = process.env.ALLOWED_ORIGINS
     ? process.env.ALLOWED_ORIGINS.split(',').map(o => o.trim()).filter(Boolean)
-    : [
-        'http://localhost:5000',
-        'http://127.0.0.1:5000',
-        'http://localhost:5173',
-        'http://127.0.0.1:5173',
-        'http://localhost:5174',
-        'http://localhost:4173',
-        'http://127.0.0.1:4173'
-    ]);
+    : [];
+const allowedOrigins = Array.from(new Set([...defaultDevOrigins, ...configuredOrigins]));
 if (process.env.RENDER_EXTERNAL_URL && !allowedOrigins.includes(process.env.RENDER_EXTERNAL_URL)) {
     allowedOrigins.push(process.env.RENDER_EXTERNAL_URL.trim().replace(/\/+$/, ''));
 }
@@ -120,14 +124,23 @@ app.use(helmet({
     contentSecurityPolicy: false,
     crossOriginEmbedderPolicy: false
 }));
-app.use(cors({
-    origin: (origin, cb) => {
-        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) cb(null, true);
-        else cb(new Error('Origin not permitted'));
-    },
-    methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
-    credentials: true
+app.use(cors((req, cb) => {
+    const origin = req.header('Origin');
+    const host = req.get('host');
+    const isSameOrigin = Boolean(
+        origin &&
+        host &&
+        (origin === `http://${host}` || origin === `https://${host}`)
+    );
+    if (!origin || isSameOrigin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        return cb(null, {
+            origin: true,
+            methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS'],
+            allowedHeaders: ['Content-Type', 'Authorization'],
+            credentials: true
+        });
+    }
+    return cb(new Error('Origin not permitted'));
 }));
 app.use(express.json({ limit: '5mb' }));
 
@@ -1008,9 +1021,9 @@ if (require.main === module) {
         // Warm up Supabase connection on boot and keep free-tier active while server runs
         checkDatabaseReadiness().then((r) => {
             console.log(`[DB] Startup readiness: ${r.registration_status} (${r.registration_message})`);
-        }).catch(() => {});
+        }).catch(() => { });
         const keepAlive = setInterval(() => {
-            checkDatabaseReadiness().catch(() => {});
+            checkDatabaseReadiness().catch(() => { });
         }, 6 * 60 * 60 * 1000);
         if (typeof keepAlive.unref === 'function') keepAlive.unref();
     });

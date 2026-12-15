@@ -16,9 +16,9 @@ object AuthErrorFormatter {
     fun format(throwable: Throwable): String {
         return when (throwable) {
             is HttpException -> formatHttpError(throwable.code(), throwable.response()?.errorBody()?.string())
-            is SocketTimeoutException -> "Sign-in timed out. The server may be waking up — please retry."
-            is UnknownHostException -> "Cannot reach server hostname. Check your internet connection."
-            is IOException -> "Network error while contacting server. Check your connection and try again."
+            is SocketTimeoutException -> "Connection timed out. Can’t connect. Try again."
+            is UnknownHostException -> "Can’t connect. Try again."
+            is IOException -> "Can’t connect. Try again."
             else -> throwable.message ?: "Authentication failed. Please try again."
         }
     }

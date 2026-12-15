@@ -7,6 +7,7 @@ import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
@@ -19,7 +20,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -30,6 +30,18 @@ import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.TranslationRequest
 import com.example.signvisionai.data.local.SessionManager
 import com.example.signvisionai.ml.TextToSignCatalog
+import com.example.signvisionai.theme.BgInk
+import com.example.signvisionai.theme.BorderSlate
+import com.example.signvisionai.theme.CoralRed
+import com.example.signvisionai.theme.CoralSurface
+import com.example.signvisionai.theme.MintPrimary
+import com.example.signvisionai.theme.OnMintInk
+import com.example.signvisionai.theme.SecondaryBlue
+import com.example.signvisionai.theme.SurfaceElevated
+import com.example.signvisionai.theme.SurfaceSlate
+import com.example.signvisionai.theme.TextMuted
+import com.example.signvisionai.theme.TextPrimary
+import com.example.signvisionai.theme.TextSecondary
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -59,9 +71,9 @@ fun TextToSignScreen(
     
     val textFontSize = if (isLargeFont) 20.sp else 15.sp
     val captionFontSize = if (isLargeFont) 14.sp else 12.sp
-    val cardBg = if (isHighContrast) Color.Black else Color(0xFF1E293B)
-    val neonBlue = Color(0xFF38BDF8)
-    val neonPurple = Color(0xFFC084FC)
+    val cardBg = if (isHighContrast) Color.Black else SurfaceSlate
+    val neonBlue = MintPrimary
+    val neonPurple = SecondaryBlue
 
     // Setup speech recognizer
     var speechRecognizer: SpeechRecognizer? by remember { mutableStateOf(null) }
@@ -124,9 +136,9 @@ fun TextToSignScreen(
         }
 
         statusNotice = if (plan.missingWordMotionAssets.isNotEmpty()) {
-            "Word motion asset missing for ${plan.language.code} (${plan.missingWordMotionAssets.joinToString(", ")}); playing ${plan.language.code} fingerspelling Sign references."
+            "Word motion asset missing for ${plan.language.code} (${plan.missingWordMotionAssets.joinToString(", ")}); playing ${plan.language.code} Fingerspelling with verified Sign references."
         } else {
-            "Playing ${plan.language.code} Sign references."
+            "Playing ${plan.language.code} Fingerspelling Sign references."
         }
 
         playbackJob = scope.launch {
@@ -179,13 +191,18 @@ fun TextToSignScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        // ISL / ASL language selector
+        // Segmented ISL / ASL language selector
         Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(cardBg)
+                .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             TextToSignCatalog.SignLanguage.entries.forEach { lang ->
                 val isSelected = selectedLanguage == lang
@@ -198,106 +215,121 @@ fun TextToSignScreen(
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = if (isSelected) neonBlue else cardBg
+                        containerColor = if (isSelected) MintPrimary else Color.Transparent,
+                        contentColor = if (isSelected) OnMintInk else TextSecondary
                     ),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.weight(1f)
+                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
                 ) {
-                    Text(lang.code, color = Color.White, fontWeight = FontWeight.Bold)
+                    Text(lang.code, fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
-        // Text Input Form panel
-        ElevatedCard(
-            colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
-            shape = RoundedCornerShape(14.dp),
-            modifier = Modifier.fillMaxWidth()
+        // Text Input panel
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(cardBg)
+                .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
+                .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+            Text(
+                text = "PHRASE TO TRANSLATE",
+                color = TextMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 0.8.sp
+            )
+
+            OutlinedTextField(
+                value = inputText,
+                onValueChange = { next ->
+                    inputText = next
+                    stopAndClearStalePlayback()
+                },
+                placeholder = { Text("Enter text (e.g., Hello, Thank you)...", color = TextMuted, fontSize = textFontSize) },
+                shape = RoundedCornerShape(12.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedContainerColor = BgInk,
+                    unfocusedContainerColor = BgInk,
+                    focusedTextColor = TextPrimary,
+                    unfocusedTextColor = TextPrimary,
+                    focusedBorderColor = MintPrimary,
+                    unfocusedBorderColor = BorderSlate,
+                    cursorColor = MintPrimary
+                ),
+                modifier = Modifier.fillMaxWidth()
+            )
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("Hello", "Thank you", "Help").forEach { preset ->
+                    AssistChip(
+                        onClick = {
+                            inputText = preset
+                            startTranslatingSign()
+                        },
+                        colors = AssistChipDefaults.assistChipColors(
+                            containerColor = SurfaceElevated,
+                            labelColor = TextPrimary
+                        ),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
+                        label = { Text(preset, fontSize = 12.sp) }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    text = "TYPE TEXT OR USE MICROPHONE VOICE INPUT",
-                    color = Color.Gray,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold
-                )
-
-                OutlinedTextField(
-                    value = inputText,
-                    onValueChange = { next ->
-                        inputText = next
-                        stopAndClearStalePlayback()
+                OutlinedButton(
+                    onClick = {
+                        if (isListeningSpeech) {
+                            speechRecognizer?.stopListening()
+                            isListeningSpeech = false
+                        } else {
+                            val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+                            }
+                            speechRecognizer?.startListening(intent)
+                            isListeningSpeech = true
+                        }
                     },
-                    placeholder = { Text("Enter text (e.g., Hello, Thank you)...", color = Color.Gray, fontSize = textFontSize) },
-                    shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedBorderColor = neonBlue,
-                        unfocusedBorderColor = Color.DarkGray
+                    shape = RoundedCornerShape(12.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, if (isListeningSpeech) CoralRed else BorderSlate),
+                    colors = ButtonDefaults.outlinedButtonColors(
+                        containerColor = if (isListeningSpeech) CoralSurface else SurfaceElevated,
+                        contentColor = if (isListeningSpeech) CoralRed else TextPrimary
                     ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Hello", "Thank you", "Help").forEach { preset ->
-                        AssistChip(
-                            onClick = {
-                                inputText = preset
-                                startTranslatingSign()
-                            },
-                            label = { Text(preset, fontSize = 12.sp, color = Color.White) }
-                        )
-                    }
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
+                ) {
+                    Text(
+                        text = if (isListeningSpeech) "LISTENING..." else "SPEAK MIC",
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp
+                    )
                 }
 
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                Button(
+                    onClick = { startTranslatingSign() },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MintPrimary,
+                        contentColor = OnMintInk
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(48.dp)
                 ) {
-                    // Speak / Listen mic button
-                    Button(
-                        onClick = {
-                            if (isListeningSpeech) {
-                                speechRecognizer?.stopListening()
-                                isListeningSpeech = false
-                            } else {
-                                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
-                                }
-                                speechRecognizer?.startListening(intent)
-                                isListeningSpeech = true
-                            }
-                        },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = if (isListeningSpeech) Color(0xFFEF4444) else neonBlue
-                        ),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Text(
-                            text = if (isListeningSpeech) "LISTENING..." else "SPEAK MIC",
-                            color = Color.White,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-
-                    // Translate button
-                    Button(
-                        onClick = { startTranslatingSign() },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = Color.Transparent),
-                        contentPadding = PaddingValues(),
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(Brush.horizontalGradient(colors = listOf(neonBlue, neonPurple)))
-                    ) {
-                        Text(text = "TRANSLATE", color = Color.White, fontWeight = FontWeight.Bold)
-                    }
+                    Text(text = "TRANSLATE", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
@@ -307,45 +339,45 @@ fun TextToSignScreen(
         AvatarStageCard(
             context = context,
             activeLanguage = activePlan?.language ?: selectedLanguage,
+            steps = activePlan?.steps.orEmpty(),
             currentStep = currentStep,
             stepIndex = currentStepIndex,
             totalSteps = activePlan?.steps?.size ?: 0,
             isPlaying = isPlaying,
-            cardBg = cardBg,
-            accentBlue = neonBlue,
-            accentPurple = neonPurple
+            cardBg = cardBg
         )
 
         if (activePlan != null && activePlan!!.hasPlayableSteps) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
+            OutlinedButton(
+                onClick = { replayCurrentPlan() },
+                border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = cardBg, contentColor = TextPrimary),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
             ) {
-                OutlinedButton(
-                    onClick = { replayCurrentPlan() },
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(Icons.Default.Refresh, contentDescription = null, tint = neonBlue)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Replay ${activePlan!!.language.code} Sequence", color = Color.White)
-                }
+                Icon(Icons.Default.Refresh, contentDescription = null, tint = MintPrimary)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Replay ${activePlan!!.language.code} Sequence", fontWeight = FontWeight.SemiBold)
             }
         }
 
-        Text(text = statusNotice, color = Color(0xFFCBD5E1), fontSize = captionFontSize)
+        Text(text = statusNotice, color = TextSecondary, fontSize = captionFontSize)
 
         if (activePlan != null && activePlan!!.unsupportedCharacters.isNotEmpty()) {
-            ElevatedCard(
-                colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF3F1D2B)),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(CoralSurface)
+                    .border(1.dp, CoralRed, RoundedCornerShape(10.dp))
+                    .padding(12.dp)
             ) {
                 Text(
                     text = "Unsupported in ${activePlan!!.language.code} (skipped): ${activePlan!!.unsupportedCharacters.joinToString(", ")}",
-                    color = Color(0xFFFCA5A5),
-                    fontSize = captionFontSize,
-                    modifier = Modifier.padding(12.dp)
+                    color = TextPrimary,
+                    fontSize = captionFontSize
                 )
             }
         }

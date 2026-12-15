@@ -20,9 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.signvisionai.data.api.BackendConnectionMonitor
-import com.example.signvisionai.ui.components.ConnectionStatusBanner
 
 @Composable
 fun WelcomeScreen(
@@ -52,43 +49,31 @@ fun WelcomeScreen(
 
     val neonBlue = Color(0xFF38BDF8) // Sleek neon blue
     val neonPurple = Color(0xFFC084FC) // Sleek neon purple
-    val connectionState by BackendConnectionMonitor.state.collectAsStateWithLifecycle()
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(backgroundGradient),
+            .background(backgroundGradient)
+            .windowInsetsPadding(WindowInsets.safeDrawing),
         contentAlignment = Alignment.Center
     ) {
-        // Decorative background grids/dots simulated
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.SpaceBetween,
             modifier = Modifier
                 .fillMaxSize()
-                .padding(vertical = 64.dp, horizontal = 24.dp)
+                .padding(vertical = 48.dp, horizontal = 24.dp)
         ) {
-            // Header Tag + Live Connection Status
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = "PDD PROJECT DEMO",
-                    color = neonBlue,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold,
-                    letterSpacing = 2.sp,
-                    modifier = Modifier
-                        .background(Color(0xFF38BDF8).copy(alpha = 0.15f), RoundedCornerShape(12.dp))
-                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                )
-                ConnectionStatusBanner(
-                    state = connectionState,
-                    onRetry = { BackendConnectionMonitor.checkNow(force = true) }
-                )
-            }
+            Text(
+                text = "SIGNVISION AI",
+                color = neonBlue,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp,
+                modifier = Modifier
+                    .background(Color(0xFF38BDF8).copy(alpha = 0.15f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+            )
 
             // Pulsing Glowing Vision Orb
             Box(

@@ -1,0 +1,28 @@
+{
+  "name": "signvision-ai-qa-framework",
+  "version": "3.0.0",
+  "description": "SignVision AI Vi v3 Automated Testing Framework — Selenium E2E, Defensive Security Audit, Appium Mobile E2E, Excel/HTML Reporting, and CI Workflows",
+  "private": true,
+  "scripts": {
+    "test:selenium": "node runners/runSelenium.js",
+    "test:security": "node runners/runSecurity.js",
+    "test:appium": "node runners/runAppium.js",
+    "report:master": "node reporters/generateMasterReport.js",
+    "test:all": "node runners/runAll.js"
+  },
+  "dependencies": {
+    "@wdio/cli": "^8.24.0",
+    "@wdio/local-runner": "^8.24.0",
+    "@wdio/mocha-framework": "^8.24.0",
+    "@wdio/spec-reporter": "^8.24.0",
+    "appium": "^2.5.1",
+    "axios": "^1.7.9",
+    "exceljs": "^4.4.0",
+    "mocha": "^10.8.2",
+    "selenium-webdriver": "^4.27.0",
+    "webdriverio": "^8.24.0"
+  },
+  "devDependencies": {
+    "appium-uiautomator2-driver": "^3.7.0"
+  }
+}

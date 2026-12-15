@@ -1,284 +1,122 @@
-import React, { useState, useEffect } from 'react';
-import LandingView from './components/LandingView';
+import { useEffect, useState } from 'react';
 import AuthView from './components/AuthView';
 import DashboardView from './components/DashboardView';
-import MobileView from './components/MobileView';
-import FacultyDemoControl from './components/FacultyDemoControl';
-import { translations } from './translations';
+import OpeningSplash from './components/OpeningSplash';
+import { getTranslation, makeAPIRequest } from './utils/api';
 
-export const API_URL = import.meta.env.VITE_API_URL !== undefined
-  ? import.meta.env.VITE_API_URL.trim().replace(/\/+$/, '')
-  : (import.meta.env.DEV ? 'http://localhost:5000' : '');
+const VALID_TABS = new Set(['home', 'sign-to-text', 'text-to-sign', 'sos', 'settings']);
 
-// API Request Helper
-export async function makeAPIRequest(endpoint, method = "GET", body = null) {
-  const token = localStorage.getItem('authToken');
-  const headers = {
-    'Content-Type': 'application/json',
-    ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-  };
-  try {
-    const response = await fetch(`${API_URL}${endpoint}`, {
-      method,
-      headers,
-      body: body ? JSON.stringify(body) : null
-    });
-    const text = await response.text();
-    let data = {};
-    if (text) {
-      try {
-        data = JSON.parse(text);
-      } catch {
-        data = { message: text };
-      }
-    }
-    if (!response.ok) {
-      throw new Error(data.error || data.message || `HTTP ${response.status}`);
-    }
-    return data;
-  } catch (e) {
-    console.warn(`[SignVision API] Request failed for ${endpoint}:`, e);
-    throw e;
-  }
+function parseTabFromHash() {
+  const raw = (window.location.hash || '').replace(/^#/, '').trim().toLowerCase();
+  if (raw === 'dash-sign-to-text' || raw === 'sign-to-text') return 'sign-to-text';
+  if (raw === 'dash-text-to-sign' || raw === 'text-to-sign') return 'text-to-sign';
+  if (raw === 'dash-sos' || raw === 'sos') return 'sos';
+  if (raw === 'dash-settings' || raw === 'settings') return 'settings';
+  if (raw === 'dash-learning' || raw === 'learning') return 'home';
+  return VALID_TABS.has(raw) ? raw : 'home';
 }
 
-export async function getBackendHealth() {
-  return makeAPIRequest('/api/health', 'GET');
-}
-
-export async function getModelsStatus() {
-  const response = await fetch(`${API_URL}/api/models/status`, {
-    method: 'GET',
-    headers: { 'Content-Type': 'application/json' }
-  });
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : {};
-  return { ok: response.ok, statusCode: response.status, ...data };
-}
-
-export async function predictSignLanguage({
-  language = 'ISL',
-  imageBase64 = null,
-  landmarks = null,
-  source = 'upload',
-  mirrored = false,
-  rotationDegrees = 0
-}) {
-  const token = localStorage.getItem('authToken');
-  const response = await fetch(`${API_URL}/api/predict`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...(token ? { 'Authorization': `Bearer ${token}` } : {})
-    },
-    body: JSON.stringify({
-      language,
-      landmarks,
-      image_base64: imageBase64,
-      source,
-      mirrored,
-      rotation_degrees: rotationDegrees
-    })
-  });
-  const text = await response.text();
-  let data = {};
-  if (text) {
+export default function App() {
+  const [showOpening, setShowOpening] = useState(() => {
     try {
-      data = JSON.parse(text);
+      return sessionStorage.getItem('sv_intro_done') !== '1';
     } catch {
-      data = { status: 'error', error: text };
+      return false;
     }
-  }
-  return { ok: response.ok, statusCode: response.status, ...data };
-}
-
-// Translations helper exported for use
-export function getTranslation(lang, key) {
-  const dict = translations[lang] || translations['en'];
-  return dict[key] || translations['en'][key] || key;
-}
-
-function App() {
-  const [currentView, setCurrentView] = useState('landing'); // landing, auth, dashboard, mobile
+  });
   const [currentUser, setCurrentUser] = useState(null);
-  const [currentLanguage, setCurrentLanguage] = useState('en');
-  const [notifications, setNotifications] = useState([
-    { id: 1, title: 'Session Check', message: 'Ready for neural classification.', type: 'info', time: 'Just now' }
-  ]);
-  const [simulatedGesture, setSimulatedGesture] = useState(null);
-  const [ultraDemoMode, setUltraDemoMode] = useState(false);
-
-  // Load language preference from local storage
-  useEffect(() => {
-    const savedLang = localStorage.getItem('userLanguage') || 'en';
-    setCurrentLanguage(savedLang);
-  }, []);
+  const [authChecking, setAuthChecking] = useState(() => Boolean(localStorage.getItem('authToken')));
+  const [activeTab, setActiveTab] = useState(parseTabFromHash);
+  const [currentLanguage, setCurrentLanguage] = useState(() => localStorage.getItem('userLanguage') || 'en');
 
   const handleLanguageChange = (lang) => {
     setCurrentLanguage(lang);
     localStorage.setItem('userLanguage', lang);
   };
 
-  // Check authentication session on mount and hash change
-  const verifySession = async () => {
+  useEffect(() => {
+    let active = true;
     const token = localStorage.getItem('authToken');
-    const hash = window.location.hash.slice(1) || 'landing';
-
     if (!token) {
-      setCurrentUser(null);
-      if (hash !== 'landing' && hash !== 'auth') {
-        window.location.hash = 'landing';
-        setCurrentView('landing');
-      } else {
-        setCurrentView(hash);
-      }
-    } else {
+      return undefined;
+    }
+    (async () => {
       try {
         const profile = await makeAPIRequest('/api/users/profile', 'GET');
-        setCurrentUser(profile);
-        if (hash === 'landing' || hash === 'auth') {
-          window.location.hash = 'dashboard';
-          setCurrentView('dashboard');
-        } else {
-          setCurrentView(hash);
+        if (active) setCurrentUser(profile);
+      } catch (err) {
+        if (!active) return;
+        if (err.status === 401 || err.status === 403 || err.status === 404) {
+          localStorage.removeItem('authToken');
+          setCurrentUser(null);
         }
-      } catch (e) {
-        console.error("Session verification failed, logging out:", e);
-        localStorage.removeItem('authToken');
-        setCurrentUser(null);
-        window.location.hash = 'auth';
-        setCurrentView('auth');
+      } finally {
+        if (active) setAuthChecking(false);
       }
-    }
-  };
-
-  // Listen for hash changes for routing
-  useEffect(() => {
-    verifySession();
-
-    const handleHashChange = () => {
-      verifySession();
+    })();
+    return () => {
+      active = false;
     };
-
-    window.addEventListener('hashchange', handleHashChange);
-    return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
 
-  const handleLoginSuccess = (user, welcomeMsg) => {
+  useEffect(() => {
+    const onHash = () => setActiveTab(parseTabFromHash());
+    window.addEventListener('hashchange', onHash);
+    return () => window.removeEventListener('hashchange', onHash);
+  }, []);
+
+  const navigateTab = (tab) => {
+    const safe = VALID_TABS.has(tab) ? tab : 'home';
+    setActiveTab(safe);
+    window.location.hash = safe;
+  };
+
+  const handleLoginSuccess = (user) => {
     setCurrentUser(user);
-    addNotification("Session Authorized", welcomeMsg, "success");
-    window.location.hash = 'dashboard';
+    setAuthChecking(false);
+    navigateTab('home');
   };
 
   const handleLogout = () => {
     localStorage.removeItem('authToken');
     setCurrentUser(null);
-    window.location.hash = 'landing';
+    setActiveTab('home');
+    window.location.hash = 'auth';
   };
 
-  const addNotification = (title, message, type = 'info') => {
-    const newAlert = {
-      id: Date.now(),
-      title,
-      message,
-      type,
-      time: 'Just now'
-    };
-    setNotifications(prev => [newAlert, ...prev]);
-  };
-
-  const handleSimulateSign = (gesture) => {
-    setSimulatedGesture({ gesture, timestamp: Date.now() });
-    if (window.location.hash.includes('mobile')) {
-      // MobileView will switch screen to cam internally when it gets simulatedGesture
-    } else {
-      window.location.hash = 'dashboard/dash-sign-to-text';
-    }
-  };
-
-  const handleUnlockAchievements = async () => {
-    if (!currentUser) return;
+  const finishOpening = () => {
     try {
-      const nextUser = {
-        ...currentUser,
-        xp_points: 2450,
-        learning_streak: 15
-      };
-      setCurrentUser(nextUser);
-      await makeAPIRequest('/api/users/settings', 'PUT', {
-        xp_points: 2450,
-        learning_streak: 15
-      });
-      addNotification("Achievements Unlocked", "Streaks and expert badges granted.", "success");
-    } catch(e) {
-      console.warn("Express server offline, saved locally.");
+      sessionStorage.setItem('sv_intro_done', '1');
+    } catch {
+      // Ignore storage failures in restricted browsing modes
     }
-    alert("Achievements loaded successfully. Streaks and badges granted.");
+    setShowOpening(false);
   };
 
   return (
     <>
-      {/* Dynamic View Selector */}
-      {currentView === 'landing' && (
-        <LandingView 
-          currentLanguage={currentLanguage}
-          onChangeLanguage={handleLanguageChange}
-          getTranslation={getTranslation}
-          onNavigate={(view) => { window.location.hash = view; }}
-        />
-      )}
+      {showOpening && <OpeningSplash onFinish={finishOpening} />}
 
-      {currentView === 'auth' && (
-        <AuthView 
-          currentLanguage={currentLanguage}
-          onChangeLanguage={handleLanguageChange}
-          getTranslation={getTranslation}
-          onLoginSuccess={handleLoginSuccess}
-          onNavigate={(view) => { window.location.hash = view; }}
-        />
-      )}
-
-      {currentView === 'dashboard' && (
-        <DashboardView 
+      {!currentUser ? (
+        authChecking ? (
+          <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--bg-ink)', color: 'var(--text-secondary)' }}>
+            Loading session...
+          </div>
+        ) : (
+          <AuthView onLoginSuccess={handleLoginSuccess} />
+        )
+      ) : (
+        <DashboardView
           user={currentUser}
+          onUserUpdated={setCurrentUser}
           onLogout={handleLogout}
+          activeTab={activeTab}
+          onSelectTab={navigateTab}
           currentLanguage={currentLanguage}
           onChangeLanguage={handleLanguageChange}
           getTranslation={getTranslation}
-          notifications={notifications}
-          addNotification={addNotification}
-          setNotifications={setNotifications}
-          activeTab={window.location.hash.includes('dash-') ? window.location.hash.split('dashboard/')[1] : 'dash-home'}
-          setActiveTab={(tab) => { window.location.hash = `dashboard/${tab}`; }}
-          simulatedGesture={simulatedGesture}
-          ultraDemoMode={ultraDemoMode}
-        />
-      )}
-
-      {currentView === 'mobile' && (
-        <MobileView 
-          user={currentUser}
-          getTranslation={getTranslation}
-          currentLanguage={currentLanguage}
-          onChangeLanguage={handleLanguageChange}
-          notifications={notifications}
-          addNotification={addNotification}
-          simulatedGesture={simulatedGesture}
-          ultraDemoMode={ultraDemoMode}
-        />
-      )}
-
-      {/* Faculty Demo Overlay — only in demo environments, never in production */}
-      {import.meta.env.VITE_DEMO_MODE === 'true' && (currentView === 'dashboard' || currentView === 'mobile') && (
-        <FacultyDemoControl
-          onSimulateSign={handleSimulateSign}
-          onUnlockAchievements={handleUnlockAchievements}
-          ultraDemoMode={ultraDemoMode}
-          onToggleUltraMode={setUltraDemoMode}
         />
       )}
     </>
   );
 }
-
-export default App;

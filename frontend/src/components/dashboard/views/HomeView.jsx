@@ -1,115 +1,227 @@
-import React from 'react';
+const ROLE_LABELS = {
+  public_user: 'General Public',
+  deaf_user: 'Deaf / Hard of Hearing',
+  student: 'Student / Learner',
+  teacher: 'Instructor / Teacher'
+};
 
-export default function HomeView({
-  user,
-  getTranslation,
-  currentLanguage,
-  streakCount,
-  xpPoints,
-  fps,
-  latency,
-  engineHealth,
-  backendHistory,
-  triggerEmergencySOS,
-  setActiveSubview
-}) {
+export default function HomeView({ user, backendHistory, onSelectTab }) {
+  const initial = (user?.name || 'U').trim().charAt(0).toUpperCase();
+  const roleLabel = ROLE_LABELS[user?.user_type] || 'SignVision Member';
+
   return (
-    <div id="dash-home">
-      <h1 className="workspace-title">{getTranslation(currentLanguage, 'home_dashboard')}</h1>
-      <p className="workspace-subtitle">{getTranslation(currentLanguage, 'welcome')} <strong id="dash-welcome-name" style={{ color: 'var(--accent-cyan)' }}>{user?.name}</strong>. {getTranslation(currentLanguage, 'platform_loaded')}</p>
+    <section aria-label="Home Dashboard" style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+      {/* Welcome Header */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+        <div
+          aria-hidden="true"
+          style={{
+            width: '48px',
+            height: '48px',
+            borderRadius: '999px',
+            background: 'var(--mint-primary)',
+            color: 'var(--on-mint-ink)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontSize: '1.25rem',
+            fontWeight: 800,
+            flexShrink: 0
+          }}
+        >
+          {initial}
+        </div>
+        <div>
+          <h1 style={{ margin: 0, fontSize: '1.45rem', fontWeight: 800, color: 'var(--text-primary)' }}>
+            Hello, {user?.name || 'User'}
+          </h1>
+          <p style={{ margin: '2px 0 0', fontSize: '0.86rem', color: 'var(--text-muted)' }}>{roleLabel}</p>
+        </div>
+      </div>
 
-      <div className="dashboard-grid">
+      {/* Prominent Translation Actions */}
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+        <p className="sv-section-label">Translate Signs</p>
+        <div className="sv-grid-2-hero">
+          <button
+            type="button"
+            onClick={() => onSelectTab('sign-to-text')}
+            className="sv-card"
+            style={{
+              textAlign: 'left',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              width: '100%'
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: '54px',
+                height: '54px',
+                borderRadius: '14px',
+                background: 'var(--mint-tint)',
+                border: '1px solid rgba(89, 242, 191, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#59F2BF" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M14 7H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2Z" />
+                <path d="m16 10 5-3v10l-5-3" />
+              </svg>
+            </span>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: 'block', fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Sign to Text
+              </span>
+              <span style={{ display: 'block', marginTop: '3px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Live ISL &amp; ASL webcam or image upload recognition
+              </span>
+              <span style={{ display: 'inline-block', marginTop: '8px', fontSize: '0.84rem', fontWeight: 700, color: 'var(--mint-primary)' }}>
+                Open Camera &rarr;
+              </span>
+            </span>
+          </button>
 
-        <div className="glass-card stat-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h4 style={{ margin: '0 0 5px 0', color: 'var(--text-muted)' }}>{getTranslation(currentLanguage, 'learning_streaks')}</h4>
-              <h2 style={{ margin: 0, fontSize: '32px' }} id="dash-streak-count">
-                {streakCount} <i className="fa-solid fa-fire animate-pulse" style={{ color: '#ff5e00' }}></i>
-              </h2>
-            </div>
-            <div style={{ fontSize: '28px', color: '#ff5e00' }}><i className="fa-solid fa-calendar-check"></i></div>
-          </div>
-          <p style={{ margin: '12px 0 0 0', fontSize: '11px', color: 'var(--text-secondary)' }}>
-            {getTranslation(currentLanguage, 'practice_today')}
+          <button
+            type="button"
+            onClick={() => onSelectTab('text-to-sign')}
+            className="sv-card"
+            style={{
+              textAlign: 'left',
+              cursor: 'pointer',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '16px',
+              width: '100%'
+            }}
+          >
+            <span
+              aria-hidden="true"
+              style={{
+                width: '54px',
+                height: '54px',
+                borderRadius: '14px',
+                background: 'var(--surface-elevated)',
+                border: '1px solid rgba(125, 211, 252, 0.35)',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                flexShrink: 0
+              }}
+            >
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#7DD3FC" strokeWidth="2.1" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M18 11V6a2 2 0 0 0-4 0v4" />
+                <path d="M14 10V4a2 2 0 0 0-4 0v6" />
+                <path d="M10 10.5V5a2 2 0 0 0-4 0v8" />
+                <path d="M6 13v-1a2 2 0 0 0-4 0v3a7 7 0 0 0 14 0v-4a2 2 0 0 0-4 0" />
+              </svg>
+            </span>
+            <span style={{ flex: 1 }}>
+              <span style={{ display: 'block', fontSize: '1.08rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+                Text to Sign
+              </span>
+              <span style={{ display: 'block', marginTop: '3px', fontSize: '0.84rem', color: 'var(--text-secondary)' }}>
+                Human signing presenter paired with verified Sign references
+              </span>
+              <span style={{ display: 'inline-block', marginTop: '8px', fontSize: '0.84rem', fontWeight: 700, color: 'var(--secondary-blue)' }}>
+                Open Translator &rarr;
+              </span>
+            </span>
+          </button>
+        </div>
+      </div>
+
+      {/* Emergency SOS Entry */}
+      <button
+        type="button"
+        onClick={() => onSelectTab('sos')}
+        className="sv-card-sos"
+        style={{
+          textAlign: 'left',
+          cursor: 'pointer',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: '14px',
+          width: '100%'
+        }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <span
+            aria-hidden="true"
+            style={{
+              width: '44px',
+              height: '44px',
+              borderRadius: '12px',
+              background: 'rgba(255, 90, 103, 0.2)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'var(--coral-red)',
+              fontWeight: 900,
+              flexShrink: 0
+            }}
+          >
+            !
+          </span>
+          <span>
+            <span style={{ display: 'block', fontSize: '1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
+              Emergency SOS
+            </span>
+            <span style={{ display: 'block', fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+              Open prefilled emergency draft in WhatsApp
+            </span>
+          </span>
+        </span>
+        <span style={{ color: 'var(--coral-red)', fontWeight: 800, fontSize: '1.05rem' }}>&rarr;</span>
+      </button>
+
+      {/* Recent Translations */}
+      <div className="sv-card">
+        <p className="sv-section-label" style={{ marginBottom: '12px' }}>Recent Translations</p>
+        {!backendHistory || backendHistory.length === 0 ? (
+          <p style={{ margin: 0, fontSize: '0.88rem', color: 'var(--text-muted)' }}>
+            No translations recorded yet. Try Sign to Text or Text to Sign above.
           </p>
-        </div>
-
-        <div className="glass-card stat-card">
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-            <div>
-              <h4 style={{ margin: '0 0 5px 0', color: 'var(--text-muted)' }}>{getTranslation(currentLanguage, 'total_xp')}</h4>
-              <h2 style={{ margin: 0, fontSize: '32px' }} id="dash-xp-display">
-                {xpPoints.toLocaleString()} XP
-              </h2>
-            </div>
-            <div style={{ fontSize: '28px', color: 'var(--accent-yellow)' }}><i className="fa-solid fa-star"></i></div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+            {backendHistory.slice(0, 6).map((item, idx) => (
+              <div
+                key={item.id || idx}
+                className="sv-card-elevated"
+                style={{
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: '12px',
+                  flexWrap: 'wrap'
+                }}
+              >
+                <div>
+                  <strong style={{ color: 'var(--text-primary)', fontSize: '0.95rem' }}>
+                    {item.translated_content || item.translation}
+                  </strong>
+                  <span style={{ marginLeft: '10px', fontSize: '0.78rem', color: 'var(--text-muted)' }}>
+                    {item.source_content || item.source || item.mode}
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.78rem', color: 'var(--mint-primary)', fontWeight: 700 }}>
+                  {item.confidence !== undefined && item.confidence !== null
+                    ? `${String(item.confidence).replace('%', '')}%`
+                    : ''}
+                </div>
+              </div>
+            ))}
           </div>
-          <p style={{ margin: '12px 0 0 0', fontSize: '11px', color: 'var(--text-secondary)' }}>
-            {getTranslation(currentLanguage, 'rank_expert')}
-          </p>
-        </div>
-
-        <div className="glass-card stat-card">
-          <h4 style={{ margin: '0 0 10px 0', color: 'var(--text-muted)', fontSize: '12px' }}>{getTranslation(currentLanguage, 'ai_health')}</h4>
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px', fontSize: '11px' }}>
-            <div>FPS: <span style={{ color: 'var(--accent-green)', fontWeight: 'bold' }}>{fps} FPS</span></div>
-            <div>LATENCY: <span style={{ color: 'var(--accent-cyan)', fontWeight: 'bold' }}>{latency.toFixed(1)} ms</span></div>
-            <div>ENGINE: <span style={{ color: 'var(--accent-green)', fontWeight: 'bold' }}>{engineHealth}</span></div>
-            <div>PIPELINE: <span style={{ color: 'var(--accent-cyan)', fontWeight: 'bold' }}>TensorFlow JS</span></div>
-          </div>
-        </div>
+        )}
       </div>
-
-      <div className="glass-card" style={{ marginTop: '25px' }}>
-        <h3 style={{ margin: '0 0 15px 0', fontSize: '16px', color: 'var(--accent-cyan)' }}>
-          {getTranslation(currentLanguage, 'recent_trans')}
-        </h3>
-        <div className="table-responsive">
-          <table className="history-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Type</th>
-                <th>Source</th>
-                <th>Translation Result</th>
-                <th>Confidence</th>
-              </tr>
-            </thead>
-            <tbody>
-              {backendHistory.slice(0, 4).map((h, i) => (
-                <tr key={h.id || i}>
-                  <td style={{ fontFamily: 'monospace' }}>{h.timestamp}</td>
-                  <td>{h.mode}</td>
-                  <td style={{ color: 'var(--text-secondary)' }}>{h.source}</td>
-                  <td><strong>{h.translation}</strong></td>
-                  <td style={{ color: 'var(--accent-cyan)', fontWeight: 'bold' }}>{h.confidence}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
-
-      <div className="glass-card" style={{ marginTop: '25px', borderLeft: '4px solid var(--accent-red)' }}>
-        <h3 style={{ margin: '0 0 8px 0', fontSize: '15px', color: 'var(--accent-red)' }}>
-          <i className="fa-solid fa-triangle-exclamation"></i> {getTranslation(currentLanguage, 'quick_sos')}
-        </h3>
-        <p style={{ margin: '0 0 15px 0', fontSize: '12px', color: 'var(--text-secondary)' }}>
-          Click emergency anchors to broadcast location signals to configured responders.
-        </p>
-        <div style={{ display: 'flex', gap: '15px', flexWrap: 'wrap' }}>
-          <button className="btn-primary" style={{ background: 'var(--accent-red)' }} onClick={() => triggerEmergencySOS('Emergency Call: Local Police Desk')}>
-            <i className="fa-solid fa-shield-halved"></i> Dispatch Police
-          </button>
-          <button className="btn-primary" style={{ background: 'var(--accent-red)' }} onClick={() => triggerEmergencySOS('Emergency Call: City Hospital Dispatch')}>
-            <i className="fa-solid fa-truck-medical"></i> Dispatch Ambulance
-          </button>
-          <button className="btn-secondary" style={{ borderColor: 'var(--accent-red)', color: 'var(--accent-red)' }} onClick={() => setActiveSubview('dash-sos')}>
-            <i className="fa-solid fa-sliders"></i> SOS Console
-          </button>
-        </div>
-      </div>
-    </div>
+    </section>
   );
 }

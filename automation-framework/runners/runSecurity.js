@@ -1,0 +1,403 @@
+const assert = require('node:assert/strict');
+const crypto = require('node:crypto');
+const fs = require('fs');
+const path = require('path');
+const axios = require('axios');
+
+const { createRecord, saveSuiteResults } = require('../utils/resultStore');
+const { writeSuiteWorkbook } = require('../reporters/excelReporter');
+const { writeHtmlReport } = require('../reporters/htmlReporter');
+
+const BASE_URL = (process.env.SIGNVISION_BASE_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '');
+const REPO_ROOT = path.resolve(__dirname, '../..');
+
+const api = axios.create({
+  baseURL: BASE_URL,
+  timeout: 10000,
+  validateStatus: () => true
+});
+
+function loadEnvMap() {
+  const envPath = path.join(REPO_ROOT, '.env');
+  const map = {};
+  if (!fs.existsSync(envPath)) return map;
+  for (const line of fs.readFileSync(envPath, 'utf8').split(/\r?\n/)) {
+    const t = line.trim();
+    if (!t || t.startsWith('#') || !t.includes('=')) continue;
+    const eq = t.indexOf('=');
+    map[t.slice(0, eq).trim()] = t.slice(eq + 1).trim().replace(/^["']|["']$/g, '');
+  }
+  return map;
+}
+
+function signHs256(payload, secret) {
+  const h = Buffer.from(JSON.stringify({ alg: 'HS256', typ: 'JWT' })).toString('base64url');
+  const b = Buffer.from(JSON.stringify(payload)).toString('base64url');
+  const sig = crypto.createHmac('sha256', secret).update(`${h}.${b}`).digest('base64url');
+  return `${h}.${b}.${sig}`;
+}
+
+async function cleanupTestUser(envMap, email) {
+  try {
+    if (envMap.SUPABASE_URL && envMap.SUPABASE_SERVICE_ROLE_KEY) {
+      await fetch(`${envMap.SUPABASE_URL}/rest/v1/users?email=eq.${encodeURIComponent(email)}`, {
+        method: 'DELETE',
+        headers: {
+          apikey: envMap.SUPABASE_SERVICE_ROLE_KEY,
+          Authorization: `Bearer ${envMap.SUPABASE_SERVICE_ROLE_KEY}`
+        }
+      });
+    }
+  } catch {
+    // Ignore
+  }
+}
+
+async function runSecuritySuite() {
+  const envMap = loadEnvMap();
+  const secEmail = `sec_qa_${Date.now()}@signvision.local`;
+  const secPass = 'SecAuditPass123!';
+  let validToken = null;
+  let createdContactId = null;
+
+  const results = [];
+
+  async function runCheck(id, module, description, expectedResult, fn) {
+    const started = Date.now();
+    try {
+      const actual = await fn();
+      results.push(
+        createRecord({
+          id,
+          module,
+          description,
+          expectedResult,
+          actualResult: actual || expectedResult,
+          status: 'Passed',
+          executionTimeMs: Date.now() - started
+        })
+      );
+      console.log(`  [PASS] ${id} (${module}) - ${description}`);
+    } catch (err) {
+      results.push(
+        createRecord({
+          id,
+          module,
+          description,
+          expectedResult,
+          actualResult: err.message || String(err),
+          status: 'Failed',
+          executionTimeMs: Date.now() - started
+        })
+      );
+      console.log(`  [FAIL] ${id} (${module}) - ${err.message}`);
+    }
+  }
+
+  try {
+    // Setup authenticated user for authenticated security checks
+    const regSetup = await api.post('/api/auth/register', {
+      name: 'Security Audit Account',
+      email: secEmail,
+      password: secPass,
+      user_type: 'public_user'
+    });
+    if (regSetup.status === 201 && regSetup.data?.token) {
+      validToken = regSetup.data.token;
+    }
+
+    // --- 1. SQL INJECTION RESISTANCE (4) ---
+    await runCheck('TC-SEC-001', 'SQL Injection', 'Reject classic OR SQLi payload in /api/auth/login email field', 'HTTP 400 or 401 without authentication bypass', async () => {
+      const res = await api.post('/api/auth/login', { email: "' OR '1'='1", password: 'x' });
+      assert.ok([400, 401].includes(res.status), `Unexpected status ${res.status}`);
+      assert.equal(Boolean(res.data?.token), false);
+      return `HTTP ${res.status} returned; no token issued`;
+    });
+
+    await runCheck('TC-SEC-002', 'SQL Injection', 'Reject UNION SELECT SQLi string during /api/auth/register validation', 'HTTP 400 validation error', async () => {
+      const res = await api.post('/api/auth/register', {
+        name: 'Audit',
+        email: "test' UNION SELECT * FROM users--@example.com",
+        password: secPass,
+        user_type: 'public_user'
+      });
+      assert.equal(res.status, 400);
+      return `Blocked with HTTP 400 (${res.data?.code || 'validation'})`;
+    });
+
+    await runCheck('TC-SEC-003', 'SQL Injection', 'Handle SQL comment payload safely on /api/sign-sequences query parameter', 'Returns JSON 200 sanitized letters without SQL/500 error', async () => {
+      const res = await api.get('/api/sign-sequences', {
+        params: { language: 'ISL', text: "Hello'; DROP TABLE users;--" }
+      });
+      assert.equal(res.status, 200);
+      assert.equal(typeof res.data?.mode, 'string');
+      return 'Query sanitized safely as literal characters';
+    });
+
+    await runCheck('TC-SEC-004', 'SQL Injection', 'Confirm non-existent UUID/injected ID on DELETE /api/contacts/:id stays isolated', 'Never triggers unhandled SQL syntax exception', async () => {
+      assert.ok(validToken, 'Requires test auth token');
+      const res = await api.delete('/api/contacts/1 OR 1=1', {
+        headers: { Authorization: `Bearer ${validToken}` }
+      });
+      assert.notEqual(res.status, 200);
+      return `Rejected parameterized delete safely (HTTP ${res.status})`;
+    });
+
+    // --- 2. XSS SANITIZATION & RESPONSE SAFETY (3) ---
+    await runCheck('TC-SEC-005', 'XSS', 'Serve API error responses strictly as application/json to prevent HTML reflection', 'Content-Type starts with application/json', async () => {
+      const res = await api.get('/api/nonexistent/<script>alert(1)</script>');
+      assert.equal(res.status, 404);
+      assert.match(String(res.headers['content-type'] || ''), /application\/json/i);
+      return `404 served safely with Content-Type: ${res.headers['content-type']}`;
+    });
+
+    await runCheck('TC-SEC-006', 'XSS', 'Reject invalid XSS payload inside email registration parameter', 'Rejected with HTTP 400', async () => {
+      const res = await api.post('/api/auth/register', {
+        name: 'XSS Test',
+        email: '<script>alert(1)</script>',
+        password: secPass,
+        user_type: 'public_user'
+      });
+      assert.equal(res.status, 400);
+      return 'Malformed script tag rejected as invalid email (400)';
+    });
+
+    await runCheck('TC-SEC-007', 'XSS', 'Verify /api/users/settings stores HTML/XSS payload strictly as inert JSON data, never text/html', 'PUT /api/users/settings returns application/json Content-Type', async () => {
+      assert.ok(validToken, 'Requires test auth token');
+      const res = await api.put(
+        '/api/users/settings',
+        { name: '<img src=x onerror=alert(1)>' },
+        { headers: { Authorization: `Bearer ${validToken}` } }
+      );
+      assert.equal(res.status, 200, `Expected 200, got ${res.status}: ${JSON.stringify(res.data)}`);
+      assert.match(String(res.headers['content-type'] || ''), /application\/json/i);
+      return `Inert JSON storage verified (HTTP ${res.status}, Content-Type: ${res.headers['content-type']})`;
+    });
+
+    // --- 3. CSRF & ORIGIN PROTECTIONS (3) ---
+    await runCheck('TC-SEC-008', 'CSRF', 'Enforce Authorization Bearer token rather than ambient cookies for profile access', 'Cookie-only request without Bearer returns HTTP 401', async () => {
+      const res = await api.get('/api/users/profile', {
+        headers: { Cookie: `authToken=${validToken || 'fake'}` }
+      });
+      assert.equal(res.status, 401);
+      return 'Cookie-only request rejected (401)';
+    });
+
+    await runCheck('TC-SEC-009', 'CSRF', 'Block state-changing POST /api/users/settings from untrusted external Origin', 'Untrusted cross-site Origin denied by CORS middleware', async () => {
+      const res = await api.put(
+        '/api/users/settings',
+        { name: 'CSRF Attempt' },
+        { headers: { Authorization: `Bearer ${validToken}`, Origin: 'https://evil-csrf-site.example' } }
+      );
+      assert.equal(Boolean(res.headers['access-control-allow-origin']), false);
+      assert.ok(res.status >= 400);
+      return `Blocked untrusted Origin cleanly (HTTP ${res.status})`;
+    });
+
+    await runCheck('TC-SEC-010', 'CSRF', 'Deny unauthorized OPTIONS CORS preflight from untrusted third-party Origin', 'No Access-Control-Allow-Origin granted for https://rogue.test', async () => {
+      const res = await api.options('/api/auth/login', {
+        headers: {
+          Origin: 'https://rogue.test',
+          'Access-Control-Request-Method': 'POST'
+        }
+      });
+      assert.equal(Boolean(res.headers['access-control-allow-origin']), false);
+      return `Untrusted preflight denied (HTTP ${res.status})`;
+    });
+
+    // --- 4. JWT VALIDATION (4) ---
+    await runCheck('TC-SEC-011', 'JWT Validation', 'Reject malformed synthetic JWT token on /api/users/profile', 'HTTP 401 Invalid or expired token', async () => {
+      const res = await api.get('/api/users/profile', {
+        headers: { Authorization: 'Bearer not.a.valid.jwt' }
+      });
+      assert.equal(res.status, 401);
+      return `Malformed JWT rejected (HTTP 401)`;
+    });
+
+    await runCheck('TC-SEC-012', 'JWT Validation', 'Reject HS256 JWT signed with wrong secret key', 'HTTP 401 signature mismatch', async () => {
+      const forged = signHs256(
+        { id: '00000000-0000-0000-0000-000000000001', exp: Math.floor(Date.now() / 1000) + 3600 },
+        'wrong_forged_secret_key_not_matching_server'
+      );
+      const res = await api.get('/api/users/profile', {
+        headers: { Authorization: `Bearer ${forged}` }
+      });
+      assert.equal(res.status, 401);
+      return 'Invalid HMAC signature rejected (401)';
+    });
+
+    await runCheck('TC-SEC-013', 'JWT Validation', 'Reject unsigned alg=none JWT downgrade token', 'HTTP 401 rejected', async () => {
+      const header = Buffer.from(JSON.stringify({ alg: 'none', typ: 'JWT' })).toString('base64url');
+      const body = Buffer.from(JSON.stringify({ id: '1', exp: Math.floor(Date.now() / 1000) + 3600 })).toString('base64url');
+      const res = await api.get('/api/users/profile', {
+        headers: { Authorization: `Bearer ${header}.${body}.` }
+      });
+      assert.equal(res.status, 401);
+      return 'alg=none downgrade token rejected (401)';
+    });
+
+    await runCheck('TC-SEC-014', 'JWT Validation', 'Reject expired HS256 JWT token', 'HTTP 401 expired token', async () => {
+      const secret = envMap.JWT_SECRET || process.env.JWT_SECRET || 'fallback-test-secret';
+      const expired = signHs256({ id: '1', exp: Math.floor(Date.now() / 1000) - 600 }, secret);
+      const res = await api.get('/api/users/profile', {
+        headers: { Authorization: `Bearer ${expired}` }
+      });
+      assert.equal(res.status, 401);
+      return 'Expired JWT token rejected (401)';
+    });
+
+    // --- 5. SESSION HANDLING (3) ---
+    await runCheck('TC-SEC-015', 'Session Handling', 'Ensure sensitive password_hash field is stripped from /api/users/profile response', 'password_hash property undefined in JSON', async () => {
+      assert.ok(validToken, 'Requires test auth token');
+      const res = await api.get('/api/users/profile', {
+        headers: { Authorization: `Bearer ${validToken}` }
+      });
+      assert.equal(res.status, 200);
+      assert.equal('password_hash' in res.data, false);
+      return 'password_hash omitted from user profile response';
+    });
+
+    await runCheck('TC-SEC-016', 'Session Handling', 'Ensure /api/auth/login response strips password_hash and emits valid JWT', 'Login omits password_hash and returns bearer token', async () => {
+      const res = await api.post('/api/auth/login', { email: secEmail, password: secPass });
+      assert.equal(res.status, 200);
+      assert.equal('password_hash' in (res.data?.user || {}), false);
+      assert.equal(typeof res.data?.token, 'string');
+      return 'Login response cleanly stripped sensitive password_hash';
+    });
+
+    await runCheck('TC-SEC-017', 'Session Handling', 'Allow authenticated owner to update own settings via valid Bearer session', 'PUT /api/users/settings succeeds (HTTP 200)', async () => {
+      const res = await api.put(
+        '/api/users/settings',
+        { name: 'Security Audit Verified' },
+        { headers: { Authorization: `Bearer ${validToken}` } }
+      );
+      assert.equal(res.status, 200);
+      return 'Authenticated settings update verified (HTTP 200)';
+    });
+
+    // --- 6. INPUT VALIDATION (4) ---
+    await runCheck('TC-SEC-018', 'Input Validation', 'Reject unsupported profile user_type on /api/auth/register', 'HTTP 400 INVALID_USER_TYPE', async () => {
+      const res = await api.post('/api/auth/register', {
+        name: 'Bad Role',
+        email: `role_${Date.now()}@signvision.local`,
+        password: secPass,
+        user_type: 'superadmin_override'
+      });
+      assert.equal(res.status, 400);
+      return `Rejected invalid role with HTTP 400 (${res.data?.code})`;
+    });
+
+    await runCheck('TC-SEC-019', 'Input Validation', 'Reject /api/predict request missing both image_base64 and landmarks', 'HTTP 400 validation error', async () => {
+      const res = await api.post('/api/predict', { language: 'ISL' });
+      assert.equal(res.status, 400);
+      return 'Empty prediction payload rejected with HTTP 400';
+    });
+
+    await runCheck('TC-SEC-020', 'Input Validation', 'Reject corrupt non-image base64 payload in /api/predict cleanly', 'HTTP 400 error without internal traceback leakage', async () => {
+      const res = await api.post('/api/predict', { language: 'ISL', image_base64: 'bm90LWFuLWltYWdl' });
+      assert.equal(res.status, 400);
+      assert.equal(/Traceback/i.test(JSON.stringify(res.data)), false);
+      return 'Invalid image rejected cleanly (400) with zero traceback leak';
+    });
+
+    await runCheck('TC-SEC-021', 'Input Validation', 'Reject missing password field on /api/auth/login cleanly', 'HTTP 400 required field validation', async () => {
+      const res = await api.post('/api/auth/login', { email: secEmail });
+      assert.equal(res.status, 400);
+      return 'Missing password rejected with HTTP 400';
+    });
+
+    // --- 7. SECURITY HEADERS (4) ---
+    await runCheck('TC-SEC-022', 'Security Headers', 'Verify X-Content-Type-Options: nosniff header set by Helmet', 'X-Content-Type-Options === nosniff', async () => {
+      const res = await api.get('/api/health');
+      assert.equal(res.headers['x-content-type-options'], 'nosniff');
+      return 'X-Content-Type-Options: nosniff confirmed';
+    });
+
+    await runCheck('TC-SEC-023', 'Security Headers', 'Verify X-Powered-By header is hidden by Helmet', 'X-Powered-By header absent', async () => {
+      const res = await api.get('/api/health');
+      assert.equal(res.headers['x-powered-by'], undefined);
+      return 'X-Powered-By stripped cleanly';
+    });
+
+    await runCheck('TC-SEC-024', 'Security Headers', 'Verify clickjacking protection X-Frame-Options header is present', 'X-Frame-Options === SAMEORIGIN', async () => {
+      const res = await api.get('/');
+      assert.equal(String(res.headers['x-frame-options'] || '').toUpperCase(), 'SAMEORIGIN');
+      return `X-Frame-Options: ${res.headers['x-frame-options']}`;
+    });
+
+    // INTENTIONAL FAILURE #1 (Genuine header gap: Express sets helmet({ contentSecurityPolicy: false }))
+    await runCheck('TC-SEC-025', 'Security Headers', 'Verify strict Content-Security-Policy (CSP) header is enforced on root app', 'Content-Security-Policy header present on GET /', async () => {
+      const res = await api.get('/');
+      assert.ok(
+        Boolean(res.headers['content-security-policy']),
+        'Known Security Finding: backend/server.js sets helmet({ contentSecurityPolicy: false }), leaving CSP header absent'
+      );
+      return `CSP enforced: ${res.headers['content-security-policy']}`;
+    });
+
+    // --- 8. API AUTHENTICATION & ACCESS CONTROL (3) ---
+    await runCheck('TC-SEC-026', 'API Authentication', 'Block unauthenticated GET /api/contacts access', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.get('/api/contacts');
+      assert.equal(res.status, 401);
+      return 'Unauthenticated /api/contacts blocked (401)';
+    });
+
+    await runCheck('TC-SEC-027', 'API Authentication', 'Block unauthenticated POST /api/translations creation', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.post('/api/translations', { source_type: 'sign_to_text', translated_content: 'X' });
+      assert.equal(res.status, 401);
+      return 'Unauthenticated /api/translations blocked (401)';
+    });
+
+    await runCheck('TC-SEC-028', 'API Authentication', 'Block unauthenticated POST /api/emergency/sos alert logging', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.post('/api/emergency/sos', { message: 'unauth' });
+      assert.equal(res.status, 401);
+      return 'Unauthenticated /api/emergency/sos blocked (401)';
+    });
+
+    // --- 9. CORS CHECKS (2) ---
+    await runCheck('TC-SEC-029', 'CORS', 'Allow trusted configured Vite Origin (http://localhost:5173)', 'Access-Control-Allow-Origin reflects http://localhost:5173', async () => {
+      const res = await api.get('/api/health', { headers: { Origin: 'http://localhost:5173' } });
+      assert.equal(res.headers['access-control-allow-origin'], 'http://localhost:5173');
+      return 'Trusted Origin allowed cleanly';
+    });
+
+    await runCheck('TC-SEC-030', 'CORS', 'Reject untrusted external Origin without Access-Control-Allow-Origin header', 'CORS rejection returned without allowing external origin', async () => {
+      const res = await api.get('/api/health', { headers: { Origin: 'https://untrusted-external.example' } });
+      assert.equal(Boolean(res.headers['access-control-allow-origin']), false);
+      return `Untrusted external Origin blocked (HTTP ${res.status})`;
+    });
+  } finally {
+    if (validToken && createdContactId) {
+      await api.delete(`/api/contacts/${createdContactId}`, {
+        headers: { Authorization: `Bearer ${validToken}` }
+      }).catch(() => {});
+    }
+    await cleanupTestUser(envMap, secEmail);
+  }
+
+  saveSuiteResults('security', 'Vulnerability & Security Audit (SignVision AI Vi v3)', results, { baseUrl: BASE_URL });
+  const xlsxPath = await writeSuiteWorkbook(
+    'Security_Report.xlsx',
+    'SignVision AI Vi v3 — Security & Vulnerability Report (30 Tests)',
+    'Vulnerability & Security',
+    results
+  );
+  const htmlPath = writeHtmlReport('Security_Report.html', 'SignVision AI Vi v3 — Security Audit Report', [
+    { label: 'Vulnerability & Security', results }
+  ]);
+  const passed = results.filter((r) => r.status === 'Passed').length;
+  const failed = results.length - passed;
+  console.log(`\nSecurity Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed`);
+  console.log(`Excel: ${xlsxPath}`);
+  console.log(`HTML : ${htmlPath}`);
+  return results;
+}
+
+if (require.main === module) {
+  runSecuritySuite().catch((err) => {
+    console.error('Security runner fatal error:', err);
+    process.exit(1);
+  });
+}
+
+module.exports = { runSecuritySuite };

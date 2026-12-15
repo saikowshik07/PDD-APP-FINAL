@@ -5,6 +5,7 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
+import android.util.Log
 import com.example.signvisionai.data.local.SessionManager
 import com.google.gson.Gson
 import kotlinx.coroutines.CoroutineScope
@@ -304,6 +305,7 @@ object BackendConnectionMonitor {
             )
             checker.runCheck { next ->
                 _state.value = next
+                Log.d("SignVisionDiag", "Connection phase=${next.phase} label=${next.statusLabel} regReady=${next.registrationReady} detail=${next.detail}")
             }
         }
     }

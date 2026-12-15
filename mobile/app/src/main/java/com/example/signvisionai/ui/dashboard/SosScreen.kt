@@ -32,6 +32,18 @@ import com.example.signvisionai.data.api.Contact
 import com.example.signvisionai.data.api.SosRequest
 import com.example.signvisionai.data.local.SessionManager
 import com.example.signvisionai.sos.SosHelper
+import com.example.signvisionai.theme.BgInk
+import com.example.signvisionai.theme.BorderSlate
+import com.example.signvisionai.theme.CoralRed
+import com.example.signvisionai.theme.CoralSurface
+import com.example.signvisionai.theme.MintPrimary
+import com.example.signvisionai.theme.OnMintInk
+import com.example.signvisionai.theme.SecondaryBlue
+import com.example.signvisionai.theme.SurfaceElevated
+import com.example.signvisionai.theme.SurfaceSlate
+import com.example.signvisionai.theme.TextMuted
+import com.example.signvisionai.theme.TextPrimary
+import com.example.signvisionai.theme.TextSecondary
 import kotlinx.coroutines.launch
 import java.util.*
 
@@ -87,10 +99,10 @@ fun SosScreen(
     val isLargeFont = sessionManager.largeText
     val isHighContrast = sessionManager.highContrast
 
-    val cardBg = if (isHighContrast) Color.Black else Color(0xFF1E293B)
-    val neonBlue = Color(0xFF38BDF8)
-    val neonPurple = Color(0xFFC084FC)
-    val neonPink = Color(0xFFF43F5E)
+    val cardBg = if (isHighContrast) Color.Black else SurfaceSlate
+    val neonBlue = MintPrimary
+    val neonPurple = SecondaryBlue
+    val neonPink = CoralRed
 
     val titleFontSize = if (isLargeFont) 22.sp else 18.sp
     val textFontSize = if (isLargeFont) 18.sp else 14.sp
@@ -256,17 +268,19 @@ fun SosScreen(
                         Text(text = contactFormError!!, color = Color(0xFFEF4444), fontSize = captionFontSize)
                     }
 
-                    Text("Category:", color = Color.White, fontSize = captionFontSize)
+                    Text("Category:", color = TextPrimary, fontSize = captionFontSize, fontWeight = FontWeight.SemiBold)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("Family", "Medical", "Official").forEach { cat ->
+                            val isCatSelected = contactCategory == cat
                             Button(
                                 onClick = { contactCategory = cat },
                                 shape = RoundedCornerShape(8.dp),
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (contactCategory == cat) neonBlue else Color.DarkGray
+                                    containerColor = if (isCatSelected) MintPrimary else SurfaceElevated,
+                                    contentColor = if (isCatSelected) OnMintInk else TextSecondary
                                 )
                             ) {
-                                Text(text = cat, fontSize = 11.sp)
+                                Text(text = cat, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
                     }
@@ -278,9 +292,9 @@ fun SosScreen(
                         Checkbox(
                             checked = isPriorityContact,
                             onCheckedChange = { isPriorityContact = it },
-                            colors = CheckboxDefaults.colors(checkedColor = neonPurple)
+                            colors = CheckboxDefaults.colors(checkedColor = CoralRed, checkmarkColor = Color.White)
                         )
-                        Text(text = "Priority SOS Recipient", color = Color.White, fontSize = captionFontSize)
+                        Text(text = "Priority SOS Recipient", color = TextPrimary, fontSize = captionFontSize)
                     }
                 }
             },
@@ -321,15 +335,15 @@ fun SosScreen(
                             isPriorityContact = true
                         }
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = neonBlue)
+                    colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk)
                 ) {
-                    Text("SAVE")
+                    Text("SAVE", fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("CANCEL", color = Color.Gray) }
+                TextButton(onClick = { showAddDialog = false }) { Text("CANCEL", color = TextMuted) }
             },
-            containerColor = Color(0xFF0F172A)
+            containerColor = SurfaceSlate
         )
     }
 
@@ -348,10 +362,10 @@ fun SosScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
-                    .background(cardBg)
+                    .background(CoralSurface)
                     .border(
-                        width = 2.dp,
-                        color = if (activePhone != null) neonPink else Color(0xFFFBBF24),
+                        width = 1.5.dp,
+                        color = CoralRed,
                         shape = RoundedCornerShape(16.dp)
                     )
                     .padding(20.dp),
@@ -359,12 +373,12 @@ fun SosScreen(
             ) {
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
                         text = "WHATSAPP EMERGENCY SOS",
-                        color = neonPink,
+                        color = CoralRed,
                         fontWeight = FontWeight.Bold,
                         fontSize = captionFontSize,
                         letterSpacing = 1.sp
@@ -376,7 +390,7 @@ fun SosScreen(
                         } else {
                             "No valid emergency contact with country code configured"
                         },
-                        color = if (activePhone != null) Color.White else Color(0xFFFBBF24),
+                        color = if (activePhone != null) TextPrimary else Color(0xFFFBBF24),
                         fontSize = textFontSize,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center
@@ -385,12 +399,13 @@ fun SosScreen(
                     Box(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier
-                            .size(110.dp)
+                            .size(116.dp)
                             .clip(CircleShape)
-                            .background(Brush.radialGradient(colors = listOf(neonPink, Color(0xFF991B1B))))
+                            .background(CoralRed)
+                            .border(3.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                             .clickable { triggerSosFlow() }
                     ) {
-                        Text(text = "SOS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 24.sp)
+                        Text(text = "SOS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 26.sp)
                     }
 
                     Text(
@@ -405,13 +420,19 @@ fun SosScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("TEST mode prefix ([TEST])", color = Color.LightGray, fontSize = captionFontSize)
+                        Text("TEST mode prefix ([TEST])", color = TextSecondary, fontSize = captionFontSize)
                         Switch(
                             checked = isTestMode,
                             onCheckedChange = {
                                 isTestMode = it
                                 sessionManager.sosTestMode = it
-                            }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = OnMintInk,
+                                checkedTrackColor = MintPrimary,
+                                uncheckedThumbColor = TextMuted,
+                                uncheckedTrackColor = SurfaceElevated
+                            )
                         )
                     }
 
@@ -420,41 +441,50 @@ fun SosScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Include GPS location link (opt-in)", color = Color.LightGray, fontSize = captionFontSize)
+                        Text("Include GPS location link (opt-in)", color = TextSecondary, fontSize = captionFontSize)
                         Switch(
                             checked = includeLocationOptIn,
                             onCheckedChange = {
                                 includeLocationOptIn = it
                                 sessionManager.sosIncludeLocation = it
-                            }
+                            },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = OnMintInk,
+                                checkedTrackColor = MintPrimary,
+                                uncheckedThumbColor = TextMuted,
+                                uncheckedTrackColor = SurfaceElevated
+                            )
                         )
                     }
 
                     if (activePhone == null) {
                         Button(
                             onClick = onOpenEmergencySettings,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFF59E0B)),
-                            modifier = Modifier.fillMaxWidth()
+                            colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("SET EMERGENCY CONTACT IN SETTINGS", color = Color.Black, fontWeight = FontWeight.Bold)
+                            Text("SET EMERGENCY CONTACT IN SETTINGS", fontWeight = FontWeight.Bold)
                         }
                     }
 
                     if (lastDraftMessage != null) {
-                        ElevatedCard(
-                            colors = CardDefaults.elevatedCardColors(containerColor = Color(0xFF0F172A)),
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.fillMaxWidth()
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(BgInk)
+                                .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
+                                .padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
-                            Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Text(
-                                    text = "DRAFT FOR ${lastRecipientName ?: ""} (${lastRecipientPhone ?: ""})",
-                                    color = neonBlue,
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(text = lastDraftMessage!!, color = Color.White, fontSize = captionFontSize)
-                            }
+                            Text(
+                                text = "DRAFT FOR ${lastRecipientName ?: ""} (${lastRecipientPhone ?: ""})",
+                                color = MintPrimary,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(text = lastDraftMessage!!, color = TextPrimary, fontSize = captionFontSize)
                         }
                     }
 
@@ -469,9 +499,10 @@ fun SosScreen(
                                     SosHelper.copyMessageToClipboard(context, msg)
                                     Toast.makeText(context, "SOS message copied to clipboard.", Toast.LENGTH_SHORT).show()
                                 },
+                                border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Copy Message", color = Color.White, fontSize = 12.sp)
+                                Text("Copy Message", color = TextPrimary, fontSize = 12.sp)
                             }
                             if (activePhone != null || lastRecipientPhone != null) {
                                 OutlinedButton(
@@ -481,9 +512,10 @@ fun SosScreen(
                                             Toast.makeText(context, "No phone dialer app available.", Toast.LENGTH_SHORT).show()
                                         }
                                     },
+                                    border = androidx.compose.foundation.BorderStroke(1.dp, CoralRed.copy(alpha = 0.6f)),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Open Dialer", color = neonPink, fontSize = 12.sp)
+                                    Text("Open Dialer", color = CoralRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -499,9 +531,15 @@ fun SosScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(text = "SOS Recipient Contacts", color = Color.White, fontSize = titleFontSize, fontWeight = FontWeight.Bold)
+                Text(
+                    text = "SOS RECIPIENT CONTACTS",
+                    color = TextSecondary,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
+                )
                 IconButton(onClick = { showAddDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Contact", tint = neonBlue)
+                    Icon(Icons.Default.Add, contentDescription = "Add Contact", tint = MintPrimary)
                 }
             }
         }
@@ -510,79 +548,79 @@ fun SosScreen(
         if (isLoadingContacts) {
             item {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(color = neonBlue)
+                    CircularProgressIndicator(color = MintPrimary)
                 }
             }
         } else if (contactList.isEmpty()) {
             item {
-                Text(text = "No safety contacts added yet.", color = Color.Gray, fontSize = textFontSize)
+                Text(text = "No safety contacts added yet.", color = TextMuted, fontSize = textFontSize)
             }
         } else {
             items(contactList) { contact ->
-                ElevatedCard(
-                    colors = CardDefaults.elevatedCardColors(containerColor = cardBg),
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(14.dp))
+                        .background(SurfaceSlate)
+                        .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                contentAlignment = Alignment.Center,
-                                modifier = Modifier
-                                    .size(36.dp)
-                                    .clip(CircleShape)
-                                    .background(
-                                        if (contact.priority) neonPink.copy(alpha = 0.2f) else neonBlue.copy(alpha = 0.15f)
-                                    )
-                            ) {
-                                Icon(
-                                    imageVector = if (contact.category == "Medical") Icons.Default.Info else Icons.Default.Person,
-                                    contentDescription = null,
-                                    tint = if (contact.priority) neonPink else neonBlue,
-                                    modifier = Modifier.size(18.dp)
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .size(38.dp)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(
+                                    if (contact.priority) CoralSurface else SurfaceElevated
                                 )
-                            }
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Column {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Text(text = contact.name, color = Color.White, fontSize = textFontSize, fontWeight = FontWeight.Bold)
-                                    if (contact.priority) {
-                                        Spacer(modifier = Modifier.width(6.dp))
-                                        Box(
-                                            modifier = Modifier
-                                                .background(neonPink.copy(alpha = 0.15f), RoundedCornerShape(4.dp))
-                                                .padding(horizontal = 4.dp, vertical = 2.dp)
-                                        ) {
-                                            Text(text = "PRIORITY", color = neonPink, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                }
-                                Text(text = "${contact.category} • ${contact.phone}", color = Color.Gray, fontSize = captionFontSize)
-                            }
-                        }
-
-                        // Remove contact button
-                        IconButton(
-                            onClick = {
-                                contact.id?.let { cid ->
-                                    scope.launch {
-                                        try {
-                                            val api = ApiClient.getApiService(sessionManager)
-                                            api.deleteContact(cid)
-                                        } catch (e: Exception) {
-                                            // local fallback
-                                        }
-                                        loadContacts()
-                                    }
-                                }
-                            }
                         ) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete", tint = Color.Gray, modifier = Modifier.size(20.dp))
+                            Icon(
+                                imageVector = if (contact.category == "Medical") Icons.Default.Info else Icons.Default.Person,
+                                contentDescription = null,
+                                tint = if (contact.priority) CoralRed else SecondaryBlue,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
+                        Spacer(modifier = Modifier.width(12.dp))
+                        Column {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(text = contact.name, color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.Bold)
+                                if (contact.priority) {
+                                    Spacer(modifier = Modifier.width(6.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .background(CoralSurface, RoundedCornerShape(4.dp))
+                                            .border(1.dp, CoralRed.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
+                                            .padding(horizontal = 5.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(text = "PRIORITY", color = CoralRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                }
+                            }
+                            Text(text = "${contact.category} • ${contact.phone}", color = TextMuted, fontSize = captionFontSize)
+                        }
+                    }
+
+                    // Remove contact button
+                    IconButton(
+                        onClick = {
+                            contact.id?.let { cid ->
+                                scope.launch {
+                                    try {
+                                        val api = ApiClient.getApiService(sessionManager)
+                                        api.deleteContact(cid)
+                                    } catch (e: Exception) {
+                                        // local fallback
+                                    }
+                                    loadContacts()
+                                }
+                            }
+                        }
+                    ) {
+                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = TextMuted, modifier = Modifier.size(20.dp))
                     }
                 }
             }

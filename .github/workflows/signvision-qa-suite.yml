@@ -41,10 +41,22 @@ jobs:
           INFERENCE_SERVICE_URL: http://127.0.0.1:8000
           PORT: 5000
         run: |
-          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 &
-          node backend/server.js &
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_service.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_service.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          node backend/server.js > /tmp/express.log 2>&1 &
           for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:5000/api/health; then break; fi
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then break; fi
+            if [ "$i" -eq 30 ]; then
+              cat /tmp/express.log || true
+              exit 1
+            fi
             sleep 1
           done
 
@@ -121,10 +133,22 @@ jobs:
         run: |
           npm ci || npm install
           pip install -r backend/requirements.txt
-          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 &
-          node backend/server.js &
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_service.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_service.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          node backend/server.js > /tmp/express.log 2>&1 &
           for i in $(seq 1 30); do
-            if curl -sf http://127.0.0.1:5000/api/health; then break; fi
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then break; fi
+            if [ "$i" -eq 30 ]; then
+              cat /tmp/express.log || true
+              exit 1
+            fi
             sleep 1
           done
 
@@ -137,6 +161,7 @@ jobs:
         run: |
           chmod +x gradlew
           ./gradlew :app:assembleDebug --no-daemon
+          test -f app/build/outputs/apk/debug/app-debug.apk
 
       - name: Enable KVM for Android Emulator
         run: |
@@ -154,14 +179,54 @@ jobs:
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
           script: |
+            set -e
+            adb wait-for-device
+            for i in $(seq 1 60); do
+              if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
+                echo "Android emulator sys.boot_completed=1"
+                break
+              fi
+              if [ "$i" -eq 60 ]; then
+                echo "Timed out waiting for Android emulator boot completion"
+                exit 1
+              fi
+              sleep 2
+            done
+
+            curl -sf http://127.0.0.1:5000/api/health >/dev/null
+
             cd automation-framework
-            npm ci || npm install
-            npx appium driver install uiautomator2@3.7.0
-            export APK_PATH="../mobile/app/build/outputs/apk/debug/app-debug.apk"
+            mkdir -p reports/screenshots
+            npm ci
+            export APPIUM_HOME="$(pwd)/.appium-home"
+            ./node_modules/.bin/appium driver install uiautomator2@3.7.0
+            ./node_modules/.bin/appium --port 4723 > reports/appium.log 2>&1 &
+            APPIUM_PID=$!
+
+            cleanup() {
+              adb logcat -d > reports/adb-logcat.txt 2>/dev/null || true
+              kill "$APPIUM_PID" 2>/dev/null || true
+            }
+            trap cleanup EXIT
+
+            for i in $(seq 1 30); do
+              if curl -sf http://127.0.0.1:4723/status >/dev/null; then
+                echo "Appium 2 server is listening"
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                echo "Appium server failed to start"
+                cat reports/appium.log || true
+                exit 1
+              fi
+              sleep 1
+            done
+
+            export APK_PATH="$(cd .. && pwd)/mobile/app/build/outputs/apk/debug/app-debug.apk"
             npm run test:appium
             npm run report:master
 
-      - name: Upload All 4 Excel Reports, HTML Reports & Failure Screenshots
+      - name: Upload All 4 Excel Reports, HTML Reports, Logs & Failure Screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -172,4 +237,6 @@ jobs:
             automation-framework/reports/Appium_Report.xlsx
             automation-framework/reports/Master_Report.xlsx
             automation-framework/reports/*.html
+            automation-framework/reports/appium.log
+            automation-framework/reports/adb-logcat.txt
             automation-framework/reports/screenshots/*.png

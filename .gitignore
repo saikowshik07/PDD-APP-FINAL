@@ -46,3 +46,6 @@ Thumbs.db
 
 # Test coverage
 coverage/
+
+# Local IDE permissions (must not be tracked in Git)
+.claude/settings.local.json

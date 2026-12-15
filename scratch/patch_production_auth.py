@@ -261,7 +261,7 @@ def patch_javascript_file(filepath):
         // Init firebase (fallback config for client-side demo runs)
         try {
             const firebaseConfig = {
-                apiKey: "AIzaSyA123-placeholder-api-key",
+                apiKey: "placeholder-not-used",
                 authDomain: "signvision-ai-auth.firebaseapp.com",
                 projectId: "signvision-ai-auth",
                 storageBucket: "signvision-ai-auth.appspot.com",

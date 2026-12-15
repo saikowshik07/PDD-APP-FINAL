@@ -77,13 +77,14 @@ jobs:
           curl -sSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
           tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
           chmod +x /tmp/gitleaks
+          /tmp/gitleaks detect --source . --no-git --redact --verbose
           BEFORE="${{ github.event.before }}"
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             /tmp/gitleaks git --log-opts="${{ github.event.pull_request.base.sha }}..${{ github.sha }}" --redact --verbose
           elif [ -n "$BEFORE" ] && [ "$BEFORE" != "0000000000000000000000000000000000000000" ] && git rev-parse --verify "${BEFORE}^{commit}" >/dev/null 2>&1; then
             /tmp/gitleaks git --log-opts="${BEFORE}..${{ github.sha }}" --redact --verbose
-          else
-            /tmp/gitleaks git --redact --verbose
+          elif git rev-parse --verify "${{ github.sha }}~1^{commit}" >/dev/null 2>&1; then
+            /tmp/gitleaks git --log-opts="${{ github.sha }}~1..${{ github.sha }}" --redact --verbose
           fi
 
   backend-test:

@@ -1,10 +1,6 @@
 name: SignVision AI Vi v3 — Full QA Suite (Selenium, Security, Appium)
 
 on:
-  push:
-    branches: [ main, develop ]
-  pull_request:
-    branches: [ main, develop ]
   workflow_dispatch:
 
 jobs:

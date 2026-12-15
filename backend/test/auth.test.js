@@ -243,6 +243,17 @@ describe('Registration regression & resilience suite', () => {
         });
         assert.equal(login.status, 200);
         assert.ok(login.data.token);
+
+        const unauthProfile = await reqJson('/api/users/profile');
+        assert.equal(unauthProfile.status, 401);
+
+        const profileRes = await fetch(`${baseUrl}/api/users/profile`, {
+            headers: { Authorization: `Bearer ${login.data.token}` }
+        });
+        const profile = await profileRes.json();
+        assert.equal(profileRes.status, 200);
+        assert.equal(profile.email, 'race.user@example.com');
+        assert.equal(profile.user_type, 'public_user');
     });
 
     it('refuses flat-file silent fallback when Supabase config issue exists', async () => {

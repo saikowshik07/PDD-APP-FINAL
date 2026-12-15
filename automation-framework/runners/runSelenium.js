@@ -462,11 +462,122 @@ async function runSeleniumSuite() {
   return results;
 }
 
+async function runSeleniumSmoke() {
+  const driver = await createDriver();
+  const auth = new AuthPage(driver, BASE_URL);
+  const dashboard = new DashboardPage(driver, BASE_URL);
+  const stt = new SignToTextPage(driver, BASE_URL);
+  const testEmail = `sel_smoke_${Date.now()}@signvision.local`;
+  const testPass = 'DemoPassword123!';
+  const results = [];
+
+  async function runCase(id, module, description, expectedResult, fn) {
+    const started = Date.now();
+    try {
+      const actualResult = await fn();
+      results.push(
+        createRecord({
+          id,
+          module,
+          description,
+          expectedResult,
+          actualResult: actualResult || expectedResult,
+          status: 'Passed',
+          executionTimeMs: Date.now() - started
+        })
+      );
+      console.log(`  [PASS] ${id} (${module}) - ${description}`);
+    } catch (err) {
+      let screenshotPath = null;
+      try {
+        screenshotPath = await auth.captureScreenshot(id);
+      } catch {
+        // Ignore screenshot failure if browser exited
+      }
+      results.push(
+        createRecord({
+          id,
+          module,
+          description,
+          expectedResult,
+          actualResult: err.message || String(err),
+          status: 'Failed',
+          executionTimeMs: Date.now() - started,
+          screenshotPath
+        })
+      );
+      console.log(`  [FAIL] ${id} (${module}) - ${err.message}`);
+    }
+  }
+
+  try {
+    await runCase('TC-SEL-SMK-01', 'Login', 'Open built web app cleanly without legacy Ready banner', 'Welcome Back visible and Ready banner absent', async () => {
+      await auth.open('/');
+      await auth.waitUntilReady();
+      const body = await auth.bodyText();
+      assert.equal(/Backend & models ready/i.test(body), false, 'Legacy Ready banner must not appear');
+      return 'Login view rendered cleanly';
+    });
+
+    await runCase('TC-SEL-SMK-02', 'Registration', 'Register fresh General Public user and load Home Dashboard', 'Home Dashboard renders without Universal Study Hub', async () => {
+      await auth.register({
+        name: 'Selenium Smoke User',
+        email: testEmail,
+        password: testPass,
+        confirmPassword: testPass,
+        userType: 'public_user'
+      });
+      await dashboard.waitUntilLoaded('Selenium Smoke User');
+      const txt = await dashboard.bodyText();
+      assert.match(txt, /Sign to Text/i);
+      assert.equal(/Universal Study Hub/i.test(txt), false, 'Universal Study Hub must remain removed');
+      return `Registered ${testEmail} and loaded Dashboard`;
+    });
+
+    await runCase('TC-SEL-SMK-03', 'Sign-to-Text', 'Verify real ISL (H.jpg) and ASL (L.jpg) browser predictions', 'Uploads predict H (ISL) and L (ASL) into transcript', async () => {
+      await dashboard.navigateTo('Open Camera');
+      await stt.waitUntilLoaded();
+      await stt.selectLanguage('ISL');
+      await stt.uploadSignImage(ISL_H_JPG);
+      await stt.waitForBodyContains('ISL detected "H"', 15000);
+      await stt.selectLanguage('ASL');
+      await stt.uploadSignImage(ASL_L_JPG);
+      await stt.waitForBodyContains('ASL detected "L"', 15000);
+      const val = await stt.getTranscriptValue();
+      assert.ok(val.includes('H') && val.includes('L'), `Expected transcript to contain H and L, got "${val}"`);
+      return `Verified browser ISL H + ASL L predictions ("${val}")`;
+    });
+
+    await runCase('TC-SEL-SMK-04', 'Logout', 'Logout clears authToken and returns to Login', 'authToken cleared and Welcome Back visible', async () => {
+      await dashboard.logout();
+      const token = await driver.executeScript("return localStorage.getItem('authToken');");
+      assert.equal(token, null);
+      return 'Logout cleared authToken cleanly';
+    });
+  } finally {
+    await driver.quit();
+    await cleanupTestUser(testEmail);
+  }
+
+  const htmlPath = writeHtmlReport('Selenium_Smoke_Report.html', 'SignVision AI — Selenium Core Smoke Report', [
+    { label: 'Selenium Core Smoke', results }
+  ]);
+  const passed = results.filter((r) => r.status === 'Passed').length;
+  const failed = results.length - passed;
+  console.log(`\nSelenium Smoke Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed`);
+  console.log(`HTML : ${htmlPath}`);
+  if (failed > 0) {
+    process.exitCode = 1;
+  }
+  return results;
+}
+
 if (require.main === module) {
-  runSeleniumSuite().catch((err) => {
+  const entry = process.argv.includes('--smoke') ? runSeleniumSmoke : runSeleniumSuite;
+  entry().catch((err) => {
     console.error('Selenium runner fatal error:', err);
     process.exit(1);
   });
 }
 
-module.exports = { runSeleniumSuite };
+module.exports = { runSeleniumSuite, runSeleniumSmoke };

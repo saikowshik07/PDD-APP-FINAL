@@ -2,6 +2,8 @@ const AndroidBasePage = require('./AndroidBasePage');
 
 class AndroidSignToTextPage extends AndroidBasePage {
   async waitUntilLoaded() {
+    await this.waitForText('Start Camera', 10000);
+    await this.scrollToText('TRANSCRIPT');
     await this.waitForText('TRANSCRIPT', 10000);
   }
 

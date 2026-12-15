@@ -6,7 +6,8 @@
   "scripts": {
     "start": "node backend/server.js",
     "dev": "node backend/server.js",
-    "test": "node --test backend/test/auth.test.js"
+    "test": "node --test backend/test/auth.test.js",
+    "test:predict": "node --test backend/test/predict.integration.test.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.108.2",

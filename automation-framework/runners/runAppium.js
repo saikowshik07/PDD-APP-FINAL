@@ -109,14 +109,18 @@ async function runAppiumSuite() {
     global.$ = (selector) => client.$(selector);
     global.$$ = (selector) => client.$$(selector);
 
+    const isSmoke = process.env.APPIUM_SMOKE === 'true';
+    const specFile = isSmoke
+      ? path.resolve(__dirname, '../appium/tests/signvision.smoke.spec.js')
+      : path.resolve(__dirname, '../appium/tests/signvision.mobile.spec.js');
     const mocha = new Mocha({ ui: 'bdd', timeout: 120000, reporter: 'spec' });
-    mocha.addFile(path.resolve(__dirname, '../appium/tests/signvision.mobile.spec.js'));
+    mocha.addFile(specFile);
 
     const pendingShots = [];
     await new Promise((resolve) => {
       const runner = mocha.run(() => resolve());
       runner.on('pass', (test) => {
-        const m = test.title.match(/^\[(.*?)\]\s+(TC-APP-\d+):\s+(.*)$/);
+        const m = test.title.match(/^\[(.*?)\]\s+(TC-APP-(?:SMK-)?\d+):\s+(.*)$/);
         results.push(
           createRecord({
             id: m ? m[2] : `TC-APP-${String(results.length + 1).padStart(3, '0')}`,
@@ -130,7 +134,7 @@ async function runAppiumSuite() {
         );
       });
       runner.on('fail', (test, err) => {
-        const m = test.title.match(/^\[(.*?)\]\s+(TC-APP-\d+):\s+(.*)$/);
+        const m = test.title.match(/^\[(.*?)\]\s+(TC-APP-(?:SMK-)?\d+):\s+(.*)$/);
         const id = m ? m[2] : `TC-APP-${String(results.length + 1).padStart(3, '0')}`;
         const shotPath = path.join(SCREENSHOTS_DIR, `${id}.png`);
         const rec = createRecord({
@@ -155,6 +159,20 @@ async function runAppiumSuite() {
       });
     });
     await Promise.all(pendingShots);
+
+    if (isSmoke) {
+      const htmlPath = writeHtmlReport('Appium_Smoke_Report.html', 'SignVision AI — Appium Core Smoke Report', [
+        { label: 'Appium Core Smoke', results }
+      ]);
+      const passed = results.filter((r) => r.status === 'Passed').length;
+      const failed = results.length - passed;
+      console.log(`\nAppium Smoke Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed`);
+      console.log(`HTML : ${htmlPath}`);
+      if (failed > 0) {
+        process.exitCode = 1;
+      }
+      return failed === 0;
+    }
 
     saveSuiteResults('appium', 'Appium Android E2E (SignVision AI Vi v3)', results);
     const xlsxPath = await writeSuiteWorkbook(

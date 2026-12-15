@@ -47,6 +47,7 @@ for i in $(seq 1 30); do
 done
 
 export APK_PATH="${REPO_ROOT}/mobile/app/build/outputs/apk/debug/app-debug.apk"
+export APPIUM_SMOKE="${APPIUM_SMOKE:-false}"
 npm run test:appium
 
 if [ "${RUN_MASTER_REPORT:-false}" = "true" ]; then

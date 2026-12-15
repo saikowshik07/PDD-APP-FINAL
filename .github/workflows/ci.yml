@@ -2,13 +2,14 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    branches: [ main ]
   pull_request:
-    branches: [main, develop]
+    branches: [ main ]
+  workflow_dispatch:
 
 jobs:
-  backend-test:
-    name: Backend — Test
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,45 +17,15 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
 
-      - run: npm ci
+      - name: Check backend syntax
+        run: node --check backend/server.js
 
-      - name: Run backend tests with coverage
-        run: node --experimental-test-coverage --test backend/test/auth.test.js
-        env:
-          NODE_ENV: test
-          JWT_SECRET: ci-test-secret-min-32-characters-long
-          TEST_MODE: 'true'
-
-  frontend-build:
-    name: Frontend — Build
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - run: npm ci
+      - name: Lint frontend
         working-directory: frontend
-
-      - name: Build frontend
-        run: npm run build
-        working-directory: frontend
-        env:
-          VITE_API_URL: https://api.signvision.ai
-          VITE_DEMO_MODE: 'false'
-
-      - name: Upload build artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: frontend-dist
-          path: frontend/dist/
-          retention-days: 7
+        run: |
+          npm ci
+          npm run lint
 
   frontend-test:
     name: Frontend — Unit Tests
@@ -65,14 +36,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '20'
-          cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
 
-      - run: npm ci
+      - name: Install frontend dependencies
         working-directory: frontend
+        run: npm ci
 
-      - run: npm test
+      - name: Run frontend unit tests
         working-directory: frontend
+        run: npm test
 
   security-audit:
     name: Security — Dependency Audit
@@ -84,11 +55,12 @@ jobs:
         with:
           node-version: '20'
 
-      - run: npm audit --audit-level=high
-        continue-on-error: false
+      - name: Audit root dependencies
+        run: npm audit --audit-level=high
 
-      - run: npm audit --audit-level=high
+      - name: Audit frontend dependencies
         working-directory: frontend
+        run: npm audit --audit-level=high
 
   credential-scan:
     name: Security — Credential Scan
@@ -114,8 +86,8 @@ jobs:
             /tmp/gitleaks git --redact --verbose
           fi
 
-  lint:
-    name: Lint
+  backend-test:
+    name: Backend — Test
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -124,10 +96,212 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
 
-      - run: npm ci
-        working-directory: frontend
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
 
-      - run: npx eslint src/ --max-warnings 0
-        working-directory: frontend
+      - name: Install backend Node and Python ML dependencies
+        run: |
+          npm ci
+          pip install -r backend/requirements.txt
+
+      - name: Run backend auth & profile unit tests with coverage
+        run: node --experimental-test-coverage --test backend/test/auth.test.js
+        env:
+          NODE_ENV: test
+          JWT_SECRET: ci-test-secret-min-32-characters-long
+          TEST_MODE: 'true'
+
+      - name: Verify live Express + Python ISL/ASL model integration
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci_test_jwt_secret_key_with_minimum_32_characters_len' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+          API_BASE_URL: http://127.0.0.1:5000
+        run: |
+          set -e
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_service.log 2>&1 &
+          AI_PID=$!
+          node backend/server.js > /tmp/express.log 2>&1 &
+          NODE_PID=$!
+          trap 'kill "$AI_PID" "$NODE_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then cat /tmp/ai_service.log || true; exit 1; fi
+            sleep 1
+          done
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then cat /tmp/express.log || true; exit 1; fi
+            sleep 1
+          done
+
+          npm run test:predict
+
+  frontend-build:
+    name: Frontend — Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Build production web app and install smoke test dependencies
+        run: |
+          npm ci
+          cd frontend && npm ci && npm run build && cd ..
+          pip install -r backend/requirements.txt
+          cd automation-framework && npm install --no-audit --no-fund
+
+      - name: Run Selenium core browser smoke test against built web app
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci_test_jwt_secret_key_with_minimum_32_characters_len' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          SELENIUM_BROWSER: chrome
+        run: |
+          set -e
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_service.log 2>&1 &
+          AI_PID=$!
+          node backend/server.js > /tmp/express.log 2>&1 &
+          NODE_PID=$!
+          trap 'kill "$AI_PID" "$NODE_PID" 2>/dev/null || true' EXIT
+
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then cat /tmp/ai_service.log || true; exit 1; fi
+            sleep 1
+          done
+
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then cat /tmp/express.log || true; exit 1; fi
+            sleep 1
+          done
+
+          node automation-framework/runners/runSelenium.js --smoke
+
+      - name: Upload web build and browser smoke artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-build-and-smoke
+          path: |
+            frontend/dist/
+            automation-framework/reports/Selenium_Smoke_Report.html
+            automation-framework/reports/screenshots/*.png
+
+  android-smoke:
+    name: Android — Build & Appium Smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Start backend services and wait for readiness
+        env:
+          JWT_SECRET: ${{ secrets.JWT_SECRET || 'ci_test_jwt_secret_key_with_minimum_32_characters_len' }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+        run: |
+          npm ci
+          pip install -r backend/requirements.txt
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_service.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then cat /tmp/ai_service.log || true; exit 1; fi
+            sleep 1
+          done
+
+          node backend/server.js > /tmp/express.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then cat /tmp/express.log || true; exit 1; fi
+            sleep 1
+          done
+
+      - name: Build Android debug APK
+        working-directory: mobile
+        env:
+          API_BASE_URL: http://10.0.2.2:5000
+          SUPABASE_URL: https://mock.supabase.co
+          SUPABASE_ANON_KEY: mock-key
+        run: |
+          chmod +x gradlew
+          ./gradlew :app:assembleDebug --no-daemon
+          test -f app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Enable KVM for Android Emulator
+        run: |
+          if [ -e /dev/kvm ]; then
+            sudo chmod 666 /dev/kvm || true
+          fi
+
+      - name: Run short Appium smoke test on Android API 29 emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 29
+          target: default
+          arch: x86
+          profile: Nexus 6
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+          script: tr -d '\r' < automation-framework/scripts/ci_run_appium.sh > /tmp/ci_run_appium.sh && APPIUM_SMOKE=true bash /tmp/ci_run_appium.sh
+
+      - name: Upload Appium smoke report, logs, and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-appium-smoke-artifacts
+          path: |
+            automation-framework/reports/Appium_Smoke_Report.html
+            automation-framework/reports/appium.log
+            automation-framework/reports/adb-logcat.txt
+            automation-framework/reports/screenshots/*.png

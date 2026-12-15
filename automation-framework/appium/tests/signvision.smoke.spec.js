@@ -48,8 +48,7 @@ describe('SignVision AI — Android Appium Core Smoke Suite', function () {
   });
 
   it('[Logout] TC-APP-SMK-04: Logout clears session and returns to Welcome Back', async () => {
-    await dashboard.openTab('Settings');
-    await dashboard.tapText('LOGOUT', 6000);
+    await dashboard.logout();
     await auth.waitUntilLoaded();
     assert.equal(await auth.isTextVisible('Welcome Back', 5000), true);
   });

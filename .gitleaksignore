@@ -1,0 +1,10 @@
+# Historical false positives for non-production CI test-only JWT fallback placeholders (already replaced by runtime generation in HEAD).
+55f4426fc4660a40ee8fc28e08407f05c9610931:.github/workflows/signvision-qa-suite.yml:generic-api-key:38
+55f4426fc4660a40ee8fc28e08407f05c9610931:.github/workflows/signvision-qa-suite.yml:generic-api-key:116
+46e5f4f52045c65c5652bd6e0fa2e794ac841812:.github/workflows/android-e2e.yml:generic-api-key:48
+a03bbfd9c76e7ad5967e17fa59e029509883de77:.github/workflows/ci.yml:generic-api-key:113
+a03bbfd9c76e7ad5967e17fa59e029509883de77:.github/workflows/ci.yml:generic-api-key:118
+a03bbfd9c76e7ad5967e17fa59e029509883de77:.github/workflows/ci.yml:generic-api-key:170
+a03bbfd9c76e7ad5967e17fa59e029509883de77:.github/workflows/ci.yml:generic-api-key:176
+a03bbfd9c76e7ad5967e17fa59e029509883de77:.github/workflows/ci.yml:generic-api-key:229
+a03bbfd9c76e7ad5967e17fa59e029509883de77:.github/workflows/ci.yml:generic-api-key:245

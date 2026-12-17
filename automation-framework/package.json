@@ -6,8 +6,10 @@
   "scripts": {
     "test:selenium": "node runners/runSelenium.js",
     "test:security": "node runners/runSecurity.js",
+    "test:load": "node runners/runLoad.js",
     "test:appium": "node runners/runAppium.js",
     "report:master": "node reporters/generateMasterReport.js",
+    "verify:inventory": "node reporters/verifyInventory.js",
     "test:all": "node runners/runAll.js"
   },
   "dependencies": {

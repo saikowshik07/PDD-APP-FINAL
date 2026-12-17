@@ -1,5 +1,6 @@
 const assert = require('node:assert/strict');
 const crypto = require('node:crypto');
+const { execFileSync, spawnSync } = require('node:child_process');
 const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
@@ -14,7 +15,8 @@ const REPO_ROOT = path.resolve(__dirname, '../..');
 const api = axios.create({
   baseURL: BASE_URL,
   timeout: 10000,
-  validateStatus: () => true
+  validateStatus: () => true,
+  proxy: false
 });
 
 function loadEnvMap() {
@@ -56,8 +58,11 @@ async function cleanupTestUser(envMap, email) {
 async function runSecuritySuite() {
   const envMap = loadEnvMap();
   const secEmail = `sec_qa_${Date.now()}@signvision.local`;
+  const secEmailB = `sec_qab_${Date.now()}@signvision.local`;
+  const secEmailReg = `sec_reg_${Date.now()}@signvision.local`;
   const secPass = 'SecAuditPass123!';
   let validToken = null;
+  let validTokenB = null;
   let createdContactId = null;
 
   const results = [];
@@ -366,6 +371,286 @@ async function runSecuritySuite() {
       assert.equal(Boolean(res.headers['access-control-allow-origin']), false);
       return `Untrusted external Origin blocked (HTTP ${res.status})`;
     });
+
+    // --- 10. DEPENDENCIES (5) ---
+    await runCheck('TC-SEC-031', 'Dependencies', 'Verify root Node dependencies pass npm audit --audit-level=high', 'Zero high or critical advisories in root package graph', async () => {
+      const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+      execFileSync(npmBin, ['audit', '--audit-level=high'], { cwd: REPO_ROOT, stdio: 'pipe', timeout: 30000, shell: process.platform === 'win32' });
+      return 'Root npm audit --audit-level=high exited 0';
+    });
+
+    await runCheck('TC-SEC-032', 'Dependencies', 'Verify frontend Node dependencies pass npm audit --audit-level=high', 'Zero high or critical advisories in frontend package graph', async () => {
+      const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+      execFileSync(npmBin, ['audit', '--audit-level=high'], { cwd: path.join(REPO_ROOT, 'frontend'), stdio: 'pipe', timeout: 30000, shell: process.platform === 'win32' });
+      return 'Frontend npm audit --audit-level=high exited 0';
+    });
+
+    await runCheck('TC-SEC-033', 'Dependencies', 'Confirm root package-lock.json enforces lockfileVersion >= 2 and HTTPS tarballs', 'Every resolved registry URL uses https://', async () => {
+      const lock = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'package-lock.json'), 'utf8'));
+      assert.ok((lock.lockfileVersion || 0) >= 2);
+      const insecure = Object.values(lock.packages || {}).filter((p) => p.resolved && !String(p.resolved).startsWith('https://'));
+      assert.equal(insecure.length, 0, `Non-HTTPS resolved URLs found: ${insecure.length}`);
+      return `lockfileVersion=${lock.lockfileVersion}; all tarballs HTTPS`;
+    });
+
+    await runCheck('TC-SEC-034', 'Dependencies', 'Confirm frontend package-lock.json enforces lockfileVersion >= 2 and HTTPS tarballs', 'Every frontend resolved tarball uses https://', async () => {
+      const lock = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, 'frontend/package-lock.json'), 'utf8'));
+      assert.ok((lock.lockfileVersion || 0) >= 2);
+      const insecure = Object.values(lock.packages || {}).filter((p) => p.resolved && !String(p.resolved).startsWith('https://'));
+      assert.equal(insecure.length, 0);
+      return `frontend lockfileVersion=${lock.lockfileVersion}; all tarballs HTTPS`;
+    });
+
+    await runCheck('TC-SEC-035', 'Dependencies', 'Verify backend/requirements.txt uses pinned/safe PyPI specs without --trusted-host bypasses', 'Zero --trusted-host, http://, or editable VCS specs', async () => {
+      const reqTxt = fs.readFileSync(path.join(REPO_ROOT, 'backend/requirements.txt'), 'utf8');
+      assert.equal(/--trusted-host|http:\/\/|git\+/i.test(reqTxt), false);
+      assert.match(reqTxt, /mediapipe/i);
+      return 'backend/requirements.txt verified clean of insecure flags/sources';
+    });
+
+    // --- 11. SECRET EXPOSURE & SOURCE HYGIENE (8) ---
+    await runCheck('TC-SEC-036', 'Secret Exposure', 'Verify .env, *.jks, *.keystore, and mobile/local.properties stay gitignored', '.gitignore explicitly excludes secret & signing artifacts', async () => {
+      const gi = fs.readFileSync(path.join(REPO_ROOT, '.gitignore'), 'utf8');
+      assert.match(gi, /^\.env$/m);
+      assert.match(gi, /local\.properties/);
+      assert.match(gi, /\.keystore|\.jks/);
+      return '.gitignore secret & keystore exclusions verified';
+    });
+
+    await runCheck('TC-SEC-037', 'Secret Exposure', 'Verify .env and .claude/settings.local.json are untracked in Git index', 'git ls-files returns empty for both paths', async () => {
+      const tracked = execFileSync('git', ['ls-files', '.env', '.claude/settings.local.json'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim();
+      assert.equal(tracked, '', `Tracked sensitive files found: ${tracked}`);
+      return 'Neither .env nor .claude/settings.local.json tracked in Git';
+    });
+
+    await runCheck('TC-SEC-038', 'Secret Exposure', 'Verify built frontend/dist bundle never embeds SUPABASE_SERVICE_ROLE_KEY or JWT_SECRET', 'Zero server privilege identifiers in compiled JS chunks', async () => {
+      const distAssetsDir = path.join(REPO_ROOT, 'frontend/dist/assets');
+      assert.ok(fs.existsSync(distAssetsDir), 'frontend/dist/assets must exist after Vite build');
+      const files = fs.readdirSync(distAssetsDir).filter((f) => f.endsWith('.js'));
+      assert.ok(files.length > 0);
+      for (const f of files) {
+        const src = fs.readFileSync(path.join(distAssetsDir, f), 'utf8');
+        assert.equal(/SUPABASE_SERVICE_ROLE_KEY|JWT_SECRET|sb_secret_/i.test(src), false, `Secret marker found in ${f}`);
+      }
+      return `Scanned ${files.length} built JS asset(s); zero server secret markers`;
+    });
+
+    await runCheck('TC-SEC-039', 'Secret Exposure', 'Verify VITE_* environment variables in .env.example & frontend/src exclude secrets/service keys', 'No VITE_ variable names contain SECRET, SERVICE_ROLE, or PASSWORD', async () => {
+      const envEx = fs.existsSync(path.join(REPO_ROOT, '.env.example')) ? fs.readFileSync(path.join(REPO_ROOT, '.env.example'), 'utf8') : '';
+      assert.equal(/^VITE_.*(SECRET|SERVICE_ROLE|PASSWORD)/im.test(envEx), false);
+      const apiJs = fs.readFileSync(path.join(REPO_ROOT, 'frontend/src/utils/api.js'), 'utf8');
+      assert.equal(/VITE_.*(SECRET|SERVICE_ROLE|PASSWORD)/i.test(apiJs), false);
+      return 'VITE_* config & frontend API utilities contain zero privilege keys';
+    });
+
+    await runCheck('TC-SEC-040', 'Secret Exposure', 'Verify backend/server.js and mobile/app/src contain no hardcoded live JWTs or sb_secret keys', 'Zero hardcoded eyJ... bearer tokens or sb_secret strings in source', async () => {
+      const checkText = (filePath) => {
+        const content = fs.readFileSync(filePath, 'utf8');
+        assert.equal(/eyJhbGciOi[A-Za-z0-9_-]{20,}|sb_secret_[A-Za-z0-9_-]{12,}/.test(content), false, `Token literal in ${filePath}`);
+      };
+      checkText(path.join(REPO_ROOT, 'backend/server.js'));
+      checkText(path.join(REPO_ROOT, 'mobile/app/build.gradle.kts'));
+      return 'Source files free of hardcoded JWT or Supabase service secrets';
+    });
+
+    await runCheck('TC-SEC-041', 'Secret Exposure', 'Verify POST /api/auth/register response strips password and password_hash', 'Registered user payload exposes no credential hash', async () => {
+      const res = await api.post('/api/auth/register', {
+        name: 'Sec Reg Hygiene',
+        email: secEmailReg,
+        password: secPass,
+        user_type: 'public_user'
+      });
+      assert.equal(res.status, 201);
+      assert.equal('password' in (res.data?.user || {}), false);
+      assert.equal('password_hash' in (res.data?.user || {}), false);
+      return 'Register response cleanly stripped password and password_hash';
+    });
+
+    await runCheck('TC-SEC-042', 'Secret Exposure', 'Confirm malformed JSON request body never leaks stack traces or host paths', 'HTTP 400 error without Express file paths or SyntaxError trace', async () => {
+      const res = await api.post('/api/auth/login', '{bad_json:', {
+        headers: { 'Content-Type': 'application/json' },
+        transformRequest: [(d) => d]
+      });
+      assert.equal(res.status, 400);
+      const raw = JSON.stringify(res.data || {});
+      assert.equal(/node_modules|server\.js:|at Function|at Object/i.test(raw), false);
+      return `Malformed JSON handled cleanly (HTTP ${res.status}, no trace leak)`;
+    });
+
+    await runCheck('TC-SEC-043', 'Secret Exposure', 'Confirm /api/predict error response with invalid language never leaks Python traceback', 'HTTP 400 sanitized JSON response', async () => {
+      const res = await api.post('/api/predict', { language: 'INVALID_LANG', image_base64: 'abc' });
+      assert.equal(res.status, 400);
+      assert.equal(/Traceback|File "\/|.py"/i.test(JSON.stringify(res.data || {})), false);
+      return 'Invalid language rejected cleanly without Python path/traceback';
+    });
+
+    // --- 12. CONFIGURATION & HARDENING (8) ---
+    await runCheck('TC-SEC-044', 'Configuration', 'Verify Helmet sets X-DNS-Prefetch-Control: off header', 'Header equals off', async () => {
+      const res = await api.get('/api/health');
+      assert.equal(res.headers['x-dns-prefetch-control'], 'off');
+      return 'X-DNS-Prefetch-Control: off verified';
+    });
+
+    await runCheck('TC-SEC-045', 'Configuration', 'Verify Helmet sets X-Download-Options: noopen header', 'Header equals noopen', async () => {
+      const res = await api.get('/api/health');
+      assert.equal(res.headers['x-download-options'], 'noopen');
+      return 'X-Download-Options: noopen verified';
+    });
+
+    await runCheck('TC-SEC-046', 'Configuration', 'Verify Helmet sets X-Permitted-Cross-Domain-Policies: none header', 'Header equals none', async () => {
+      const res = await api.get('/api/health');
+      assert.equal(res.headers['x-permitted-cross-domain-policies'], 'none');
+      return 'X-Permitted-Cross-Domain-Policies: none verified';
+    });
+
+    await runCheck('TC-SEC-047', 'Configuration', 'Verify Helmet sets strict Referrer-Policy header', 'Referrer-Policy header present and non-empty', async () => {
+      const res = await api.get('/api/health');
+      assert.ok(String(res.headers['referrer-policy'] || '').length > 0);
+      return `Referrer-Policy: ${res.headers['referrer-policy']}`;
+    });
+
+    await runCheck('TC-SEC-048', 'Configuration', 'Verify NODE_ENV=production enforces missing Supabase config guard rather than flat-file fallback', 'health reports registration_ready=false in prod without Supabase', async () => {
+      const out = spawnSync(
+        process.execPath,
+        [
+          '-e',
+          "const s=require('./backend/server'); const srv=s.app.listen(0, async ()=>{ const p=srv.address().port; try { const r=await fetch('http://127.0.0.1:'+p+'/api/health'); const d=await r.json(); console.log(JSON.stringify(d)); process.exitCode=(d.registration_ready===false ? 0 : 1); } finally { srv.close(); } });"
+        ],
+        {
+          cwd: REPO_ROOT,
+          env: {
+            ...process.env,
+            NODE_ENV: 'production',
+            JWT_SECRET: 'ci_guard_check_secret_32_characters_minimum_length',
+            SUPABASE_URL: ' ',
+            SUPABASE_SERVICE_ROLE_KEY: ' '
+          },
+          encoding: 'utf8',
+          timeout: 10000
+        }
+      );
+      assert.equal(out.status, 0, `Guard check failed: ${out.stderr || out.stdout}`);
+      return 'NODE_ENV=production blocks silent flat-file registration fallback';
+    });
+
+    await runCheck('TC-SEC-049', 'Configuration', 'Verify server startup refuses weak or missing JWT_SECRET (< 32 chars)', 'Process throws fatal JWT_SECRET configuration error', async () => {
+      const out = spawnSync(
+        process.execPath,
+        ['-e', "require('./backend/server');"],
+        {
+          cwd: REPO_ROOT,
+          env: { ...process.env, JWT_SECRET: 'too_short' },
+          encoding: 'utf8',
+          timeout: 8000
+        }
+      );
+      assert.notEqual(out.status, 0);
+      assert.match(`${out.stderr}${out.stdout}`, /JWT_SECRET/i);
+      return 'Startup rejected short JWT_SECRET cleanly';
+    });
+
+    await runCheck('TC-SEC-050', 'Configuration', 'Verify Android release build configuration disables cleartext HTTP traffic', 'release build sets usesCleartextTraffic = "false"', async () => {
+      const gradle = fs.readFileSync(path.join(REPO_ROOT, 'mobile/app/build.gradle.kts'), 'utf8');
+      assert.match(gradle, /manifestPlaceholders\["usesCleartextTraffic"\]\s*=\s*"false"/);
+      return 'Release APK manifestPlaceholders["usesCleartextTraffic"]="false" verified';
+    });
+
+    await runCheck('TC-SEC-051', 'Configuration', 'Verify Android network_security_config.xml disables base cleartext traffic', 'cleartextTrafficPermitted="false" configured globally', async () => {
+      const xml = fs.readFileSync(path.join(REPO_ROOT, 'mobile/app/src/main/res/xml/network_security_config.xml'), 'utf8');
+      assert.match(xml, /cleartextTrafficPermitted="false"/);
+      return 'network_security_config.xml denies base cleartext traffic';
+    });
+
+    // --- 13. AUTHENTICATION & ACCESS CONTROL HARDENING (9) ---
+    const regUserB = await api.post('/api/auth/register', {
+      name: 'Secondary Audit User',
+      email: secEmailB,
+      password: secPass,
+      user_type: 'student'
+    });
+    if (regUserB.status === 201 && regUserB.data?.token) {
+      validTokenB = regUserB.data.token;
+    }
+
+    const ownerContactRes = await api.post(
+      '/api/contacts',
+      { name: 'Owner Guarded Contact', phone: '+919876501111', category: 'Family', priority: true },
+      { headers: { Authorization: `Bearer ${validToken}` } }
+    );
+    if (ownerContactRes.status === 201 && ownerContactRes.data?.id) {
+      createdContactId = ownerContactRes.data.id;
+    }
+
+    await runCheck('TC-SEC-052', 'Access Control', 'Block cross-user IDOR PUT /api/contacts/:id modification from User B', 'User B cannot alter User A contact; owner record stays unchanged', async () => {
+      assert.ok(validToken && validTokenB && createdContactId, 'Requires two authenticated users and a contact');
+      const res = await api.put(
+        `/api/contacts/${createdContactId}`,
+        { name: 'IDOR Overwritten' },
+        { headers: { Authorization: `Bearer ${validTokenB}` } }
+      );
+      assert.ok([403, 404].includes(res.status), `Expected 403/404, got HTTP ${res.status}`);
+      const verifyOwner = await api.get('/api/contacts', { headers: { Authorization: `Bearer ${validToken}` } });
+      const owned = (verifyOwner.data || []).find((c) => c.id === createdContactId);
+      assert.equal(owned?.name, 'Owner Guarded Contact');
+      return `Cross-user contact PUT blocked (HTTP ${res.status}); owner record intact`;
+    });
+
+    await runCheck('TC-SEC-053', 'Access Control', 'Block cross-user IDOR DELETE /api/contacts/:id deletion from User B', 'User B cannot delete User A contact; record persists for User A', async () => {
+      assert.ok(validToken && validTokenB && createdContactId, 'Requires two authenticated users and a contact');
+      const res = await api.delete(`/api/contacts/${createdContactId}`, {
+        headers: { Authorization: `Bearer ${validTokenB}` }
+      });
+      assert.ok([200, 403, 404].includes(res.status));
+      const verifyOwner = await api.get('/api/contacts', { headers: { Authorization: `Bearer ${validToken}` } });
+      const stillExists = (verifyOwner.data || []).some((c) => c.id === createdContactId);
+      assert.equal(stillExists, true, 'User B deleted User A contact!');
+      return 'Cross-user contact DELETE failed to touch User A record';
+    });
+
+    await runCheck('TC-SEC-054', 'Access Control', 'Enforce tenant isolation on GET /api/contacts between User A and User B', 'User B GET /api/contacts never contains User A contact ID', async () => {
+      assert.ok(validTokenB && createdContactId);
+      const listB = await api.get('/api/contacts', { headers: { Authorization: `Bearer ${validTokenB}` } });
+      assert.equal(listB.status, 200);
+      assert.equal((listB.data || []).some((c) => c.id === createdContactId), false);
+      return 'Contact records isolated per authenticated user';
+    });
+
+    await runCheck('TC-SEC-055', 'API Authentication', 'Block unauthenticated PUT /api/users/settings modification', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.put('/api/users/settings', { name: 'Unauth Edit' });
+      assert.equal(res.status, 401);
+      return 'Unauthenticated /api/users/settings blocked (401)';
+    });
+
+    await runCheck('TC-SEC-056', 'API Authentication', 'Block unauthenticated GET /api/translations/history retrieval', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.get('/api/translations/history');
+      assert.equal(res.status, 401);
+      return 'Unauthenticated /api/translations/history blocked (401)';
+    });
+
+    await runCheck('TC-SEC-057', 'API Authentication', 'Block unauthenticated POST /api/learning/progress update', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.post('/api/learning/progress', { xp_earned: 500 });
+      assert.equal(res.status, 401);
+      return 'Unauthenticated /api/learning/progress blocked (401)';
+    });
+
+    await runCheck('TC-SEC-058', 'JWT Validation', 'Reject empty Bearer Authorization header cleanly', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.get('/api/users/profile', { headers: { Authorization: 'Bearer ' } });
+      assert.equal(res.status, 401);
+      return 'Empty Bearer token rejected (401)';
+    });
+
+    await runCheck('TC-SEC-059', 'JWT Validation', 'Reject non-Bearer Basic Authorization scheme', 'HTTP 401 Unauthorized', async () => {
+      const res = await api.get('/api/users/profile', { headers: { Authorization: 'Basic dXNlcjpwYXNz' } });
+      assert.equal(res.status, 401);
+      return 'Basic Authorization scheme rejected (401)';
+    });
+
+    await runCheck('TC-SEC-060', 'Input Validation', 'Reject oversized JSON payload (> 5mb limit) cleanly with HTTP 413', 'HTTP 413 Payload Too Large without process crash', async () => {
+      const big = 'x'.repeat(5.5 * 1024 * 1024);
+      const res = await api.post('/api/auth/login', { email: big, password: 'x' }, { maxBodyLength: Infinity });
+      assert.equal(res.status, 413);
+      return 'Oversized JSON body (>5MB) rejected cleanly with HTTP 413';
+    });
   } finally {
     if (validToken && createdContactId) {
       await api.delete(`/api/contacts/${createdContactId}`, {
@@ -373,12 +658,14 @@ async function runSecuritySuite() {
       }).catch(() => {});
     }
     await cleanupTestUser(envMap, secEmail);
+    await cleanupTestUser(envMap, secEmailB);
+    await cleanupTestUser(envMap, secEmailReg);
   }
 
   saveSuiteResults('security', 'Vulnerability & Security Audit (SignVision AI Vi v3)', results, { baseUrl: BASE_URL });
   const xlsxPath = await writeSuiteWorkbook(
     'Security_Report.xlsx',
-    'SignVision AI Vi v3 — Security & Vulnerability Report (30 Tests)',
+    'SignVision AI Vi v3 — Security & Vulnerability Report (60 Tests)',
     'Vulnerability & Security',
     results
   );

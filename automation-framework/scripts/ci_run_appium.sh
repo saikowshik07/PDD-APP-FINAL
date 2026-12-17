@@ -48,6 +48,33 @@ done
 
 export APK_PATH="${REPO_ROOT}/mobile/app/build/outputs/apk/debug/app-debug.apk"
 export APPIUM_SMOKE="${APPIUM_SMOKE:-false}"
+
+if [ "$APPIUM_SMOKE" != "true" ]; then
+  echo "Pushing ISL/ASL/blank test fixtures to emulator /sdcard/Download..."
+  for f in A E F G H I L S M; do
+    if [ -f "${REPO_ROOT}/backend/sign_media/isl/${f}.jpg" ]; then
+      adb push "${REPO_ROOT}/backend/sign_media/isl/${f}.jpg" "/sdcard/Download/isl_${f}.jpg" >/dev/null
+      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/isl_${f}.jpg" >/dev/null || true
+    fi
+  done
+  for f in A B C D K L O; do
+    if [ -f "${REPO_ROOT}/backend/sign_media/asl/${f}.jpg" ]; then
+      adb push "${REPO_ROOT}/backend/sign_media/asl/${f}.jpg" "/sdcard/Download/asl_${f}.jpg" >/dev/null
+      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/asl_${f}.jpg" >/dev/null || true
+    fi
+  done
+  node -e "
+    const fs=require('fs'), zlib=require('zlib');
+    const crc32=(b)=>{let c=0xffffffff;for(let i=0;i<b.length;i++){c^=b[i];for(let k=0;k<8;k++)c=c&1?0xedb88320^(c>>>1):c>>>1;}return(c^0xffffffff)>>>0;};
+    const ch=(t,d)=>{const l=Buffer.alloc(4);l.writeUInt32BE(d.length,0);const tb=Buffer.from(t,'ascii');const c=Buffer.alloc(4);c.writeUInt32BE(crc32(Buffer.concat([tb,d])),0);return Buffer.concat([l,tb,d,c]);};
+    const ih=Buffer.alloc(13);ih.writeUInt32BE(64,0);ih.writeUInt32BE(64,4);ih[8]=8;ih[9]=2;
+    const rows=Buffer.alloc(64*(1+64*3),16);for(let y=0;y<64;y++)rows[y*(1+64*3)]=0;
+    fs.writeFileSync('/tmp/blank_frame.png',Buffer.concat([Buffer.from([137,80,78,71,13,10,26,10]),ch('IHDR',ih),ch('IDAT',zlib.deflateSync(rows)),ch('IEND',Buffer.alloc(0))]));
+  "
+  adb push /tmp/blank_frame.png /sdcard/Download/blank_frame.png >/dev/null
+  adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/blank_frame.png" >/dev/null || true
+fi
+
 npm run test:appium
 
 if [ "${RUN_MASTER_REPORT:-false}" = "true" ]; then

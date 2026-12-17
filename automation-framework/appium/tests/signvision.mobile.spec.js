@@ -5,6 +5,7 @@ const AndroidSignToTextPage = require('../pages/AndroidSignToTextPage');
 const AndroidTextToSignPage = require('../pages/AndroidTextToSignPage');
 const AndroidSosPage = require('../pages/AndroidSosPage');
 const AndroidSettingsPage = require('../pages/AndroidSettingsPage');
+const { extendMobileCases } = require('./extendedMobileCases');
 
 describe('SignVision AI Vi v3 — Android Appium POM E2E Suite (30 Tests)', function () {
   this.timeout(900000);
@@ -205,4 +206,6 @@ describe('SignVision AI Vi v3 — Android Appium POM E2E Suite (30 Tests)', func
     await auth.waitUntilLoaded();
     assert.equal(await auth.isTextVisible('Welcome Back', 6000), true);
   });
+
+  extendMobileCases({ auth, dashboard, stt, tts, sos, settings, qaEmail, qaPass });
 });

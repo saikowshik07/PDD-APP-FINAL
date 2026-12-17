@@ -4,16 +4,21 @@ const { writeHtmlReport } = require('./htmlReporter');
 
 async function generateMasterReport() {
   const suites = [
-    { key: 'selenium', label: 'Selenium E2E', sheetTab: 'Selenium (30)' },
-    { key: 'security', label: 'Vulnerability & Security', sheetTab: 'Security (30)' },
-    { key: 'appium', label: 'Appium Android E2E', sheetTab: 'Appium (30)' }
+    { key: 'selenium', label: 'Selenium E2E', sheetTab: 'Selenium' },
+    { key: 'security', label: 'Vulnerability & Security', sheetTab: 'Security' },
+    { key: 'load', label: 'Load & Performance', sheetTab: 'Load' },
+    { key: 'appium', label: 'Appium Android E2E', sheetTab: 'Appium' }
   ];
 
   const entries = [];
   for (const s of suites) {
     const data = loadSuiteResults(s.key);
     if (data && Array.isArray(data.results)) {
-      entries.push({ label: s.label, sheetTab: s.sheetTab, results: data.results });
+      entries.push({
+        label: s.label,
+        sheetTab: `${s.sheetTab} (${data.results.length})`,
+        results: data.results
+      });
     }
   }
 

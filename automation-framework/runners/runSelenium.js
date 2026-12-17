@@ -11,6 +11,7 @@ const SignToTextPage = require('../selenium/pages/SignToTextPage');
 const TextToSignPage = require('../selenium/pages/TextToSignPage');
 const SosPage = require('../selenium/pages/SosPage');
 const SettingsPage = require('../selenium/pages/SettingsPage');
+const { extendSeleniumCases } = require('../selenium/tests/extendedCases');
 const { createRecord, saveSuiteResults } = require('../utils/resultStore');
 const { writeSuiteWorkbook } = require('../reporters/excelReporter');
 const { writeHtmlReport } = require('../reporters/htmlReporter');
@@ -126,6 +127,7 @@ async function runSeleniumSuite() {
 
   const testEmail = `sel_qa_${Date.now()}@signvision.local`;
   const testPass = 'DemoPassword123!';
+  const extraEmails = [];
   const results = [];
 
   async function runCase(id, module, description, expectedResult, fn) {
@@ -439,15 +441,34 @@ async function runSeleniumSuite() {
       assert.match(txt, /Welcome Back/i);
       return 'Protected route remained gated behind Login after logout';
     });
+
+    await extendSeleniumCases({
+      driver,
+      BASE_URL,
+      auth,
+      dashboard,
+      stt,
+      tts,
+      sos,
+      settings,
+      runCase,
+      ISL_H_JPG,
+      ASL_L_JPG,
+      BLANK_PNG,
+      REPO_ROOT,
+      testPass,
+      extraEmails
+    });
   } finally {
     await driver.quit();
     await cleanupTestUser(testEmail);
+    for (const em of extraEmails) await cleanupTestUser(em);
   }
 
   saveSuiteResults('selenium', 'Selenium E2E (SignVision AI Vi v3)', results, { baseUrl: BASE_URL });
   const xlsxPath = await writeSuiteWorkbook(
     'Selenium_Report.xlsx',
-    'SignVision AI Vi v3 — Selenium E2E Report (30 Tests)',
+    `SignVision AI Vi v3 — Selenium E2E Report (${results.length} Tests)`,
     'Selenium E2E',
     results
   );

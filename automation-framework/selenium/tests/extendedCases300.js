@@ -816,7 +816,8 @@ async function extendSeleniumCases300({
     await stt.waitForBodyContains('Saved', 8000);
     await dashboard.navigateTo('Home');
     await dashboard.waitUntilLoaded('Selenium 300 User');
-    assert.match(await dashboard.bodyText(), /\bT\b/);
+    const latestTxt = await driver.findElement(By.xpath("//div[contains(@class,'sv-card-elevated')]//strong")).getText();
+    assert.equal(latestTxt.trim(), 'T');
     return 'New ISL T prediction surfaced on Home';
   });
 
@@ -830,7 +831,8 @@ async function extendSeleniumCases300({
     await stt.waitForBodyContains('Saved', 8000);
     await dashboard.navigateTo('Home');
     await dashboard.waitUntilLoaded('Selenium 300 User');
-    assert.match(await dashboard.bodyText(), /\bK\b/);
+    const latestTxt = await driver.findElement(By.xpath("//div[contains(@class,'sv-card-elevated')]//strong")).getText();
+    assert.equal(latestTxt.trim(), 'K');
     return 'New ASL K prediction surfaced on Home';
   });
 

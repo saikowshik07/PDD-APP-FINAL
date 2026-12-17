@@ -4,13 +4,26 @@ const { loadSuiteResults } = require('../utils/resultStore');
 
 const INVENTORY_PATH = path.resolve(__dirname, '../inventory/testInventory.json');
 
-function verifyInventory({ strict = false } = {}) {
+function verifyInventory({ strict = false, suiteFilter = null } = {}) {
   if (!fs.existsSync(INVENTORY_PATH)) {
     throw new Error(`Missing test inventory at ${INVENTORY_PATH}`);
   }
   const inventory = JSON.parse(fs.readFileSync(INVENTORY_PATH, 'utf8'));
+  const targetEntries = suiteFilter
+    ? [[suiteFilter, inventory.suites[suiteFilter]]]
+    : Object.entries(inventory.suites);
+
+  if (suiteFilter && !inventory.suites[suiteFilter]) {
+    throw new Error(`Unknown suite filter "${suiteFilter}"`);
+  }
+
+  const expectedTotal = suiteFilter
+    ? inventory.suites[suiteFilter].expectedCount
+    : inventory.expectedTotal;
+
   const report = {
-    expectedTotal: inventory.expectedTotal,
+    expectedTotal,
+    suiteFilter: suiteFilter || 'all',
     suites: {},
     totalExecuted: 0,
     totalPassed: 0,
@@ -21,7 +34,7 @@ function verifyInventory({ strict = false } = {}) {
     duplicateIds: []
   };
 
-  for (const [suiteKey, spec] of Object.entries(inventory.suites)) {
+  for (const [suiteKey, spec] of targetEntries) {
     const data = loadSuiteResults(suiteKey);
     const results = data?.results || [];
     const seen = new Set();
@@ -84,7 +97,10 @@ function verifyInventory({ strict = false } = {}) {
 }
 
 if (require.main === module) {
-  verifyInventory({ strict: process.argv.includes('--strict') });
+  const strict = process.argv.includes('--strict');
+  const suiteArg = process.argv.find((a) => a.startsWith('--suite='));
+  const suiteFilter = suiteArg ? suiteArg.split('=')[1].trim() : null;
+  verifyInventory({ strict, suiteFilter });
 }
 
 module.exports = { verifyInventory };

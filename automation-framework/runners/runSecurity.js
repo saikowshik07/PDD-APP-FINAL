@@ -5,9 +5,10 @@ const fs = require('fs');
 const path = require('path');
 const axios = require('axios');
 
-const { createRecord, saveSuiteResults } = require('../utils/resultStore');
+const { createRecord, saveSuiteResults, DATA_DIR, ensureDirs } = require('../utils/resultStore');
 const { writeSuiteWorkbook } = require('../reporters/excelReporter');
 const { writeHtmlReport } = require('../reporters/htmlReporter');
+const { writeGithubStepSummary, formatStandardSuiteSummary } = require('../reporters/stepSummary');
 
 const BASE_URL = (process.env.SIGNVISION_BASE_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '');
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -55,7 +56,59 @@ async function cleanupTestUser(envMap, email) {
   }
 }
 
+function runNpmAuditJson(cwd) {
+  const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+  const r = spawnSync(npmBin, ['audit', '--json'], {
+    cwd,
+    encoding: 'utf8',
+    timeout: 45000,
+    maxBuffer: 10 * 1024 * 1024,
+    shell: process.platform === 'win32'
+  });
+  if (r.error) {
+    return { ok: false, error: r.error.message, severities: { critical: 0, high: 0, moderate: 0, low: 0, info: 0 }, advisories: [] };
+  }
+  try {
+    const json = JSON.parse(r.stdout || '{}');
+    if (json.error) {
+      return { ok: false, error: json.error.summary || json.error.code || 'npm audit error', severities: { critical: 0, high: 0, moderate: 0, low: 0, info: 0 }, advisories: [] };
+    }
+    const v = json.metadata?.vulnerabilities || {};
+    const severities = {
+      critical: Number(v.critical || 0),
+      high: Number(v.high || 0),
+      moderate: Number(v.moderate || 0),
+      low: Number(v.low || 0),
+      info: Number(v.info || 0)
+    };
+    const advisories = Object.entries(json.vulnerabilities || {}).map(([pkg, info]) => ({
+      package: pkg,
+      severity: info.severity || 'unknown',
+      viaCount: Array.isArray(info.via) ? info.via.length : 0,
+      fixAvailable: Boolean(info.fixAvailable)
+    }));
+    return { ok: true, error: null, severities, advisories };
+  } catch (e) {
+    return { ok: false, error: `Invalid npm audit JSON (${r.status}): ${e.message}`, severities: { critical: 0, high: 0, moderate: 0, low: 0, info: 0 }, advisories: [] };
+  }
+}
+
 async function runSecuritySuite() {
+  ensureDirs();
+  const suiteStartedAt = Date.now();
+  const scannerFindings = {
+    failurePolicy: {
+      rule: 'Fail job if any security control check fails OR any dependency scanner reports Critical/High advisories OR any secret leak is detected.',
+      failOnCheckFailure: true,
+      failOnSeverities: ['critical', 'high'],
+      failOnSecretLeak: true
+    },
+    scanners: {
+      npmAuditRoot: null,
+      npmAuditFrontend: null,
+      gitleaks: null
+    }
+  };
   const envMap = loadEnvMap();
   const secEmail = `sec_qa_${Date.now()}@signvision.local`;
   const secEmailB = `sec_qab_${Date.now()}@signvision.local`;
@@ -374,15 +427,19 @@ async function runSecuritySuite() {
 
     // --- 10. DEPENDENCIES (5) ---
     await runCheck('TC-SEC-031', 'Dependencies', 'Verify root Node dependencies pass npm audit --audit-level=high', 'Zero high or critical advisories in root package graph', async () => {
-      const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-      execFileSync(npmBin, ['audit', '--audit-level=high'], { cwd: REPO_ROOT, stdio: 'pipe', timeout: 30000, shell: process.platform === 'win32' });
-      return 'Root npm audit --audit-level=high exited 0';
+      const audit = runNpmAuditJson(REPO_ROOT);
+      scannerFindings.scanners.npmAuditRoot = audit;
+      assert.equal(audit.ok, true, `Root npm audit failed: ${audit.error}`);
+      assert.equal(audit.severities.critical + audit.severities.high, 0, `High/Critical root vulnerabilities: ${JSON.stringify(audit.severities)}`);
+      return `Root npm audit OK (critical=${audit.severities.critical}, high=${audit.severities.high}, moderate=${audit.severities.moderate}, low=${audit.severities.low})`;
     });
 
     await runCheck('TC-SEC-032', 'Dependencies', 'Verify frontend Node dependencies pass npm audit --audit-level=high', 'Zero high or critical advisories in frontend package graph', async () => {
-      const npmBin = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-      execFileSync(npmBin, ['audit', '--audit-level=high'], { cwd: path.join(REPO_ROOT, 'frontend'), stdio: 'pipe', timeout: 30000, shell: process.platform === 'win32' });
-      return 'Frontend npm audit --audit-level=high exited 0';
+      const audit = runNpmAuditJson(path.join(REPO_ROOT, 'frontend'));
+      scannerFindings.scanners.npmAuditFrontend = audit;
+      assert.equal(audit.ok, true, `Frontend npm audit failed: ${audit.error}`);
+      assert.equal(audit.severities.critical + audit.severities.high, 0, `High/Critical frontend vulnerabilities: ${JSON.stringify(audit.severities)}`);
+      return `Frontend npm audit OK (critical=${audit.severities.critical}, high=${audit.severities.high}, moderate=${audit.severities.moderate}, low=${audit.severities.low})`;
     });
 
     await runCheck('TC-SEC-033', 'Dependencies', 'Confirm root package-lock.json enforces lockfileVersion >= 2 and HTTPS tarballs', 'Every resolved registry URL uses https://', async () => {
@@ -662,21 +719,71 @@ async function runSecuritySuite() {
     await cleanupTestUser(envMap, secEmailReg);
   }
 
+  if (process.env.GITLEAKS_REPORT_PATH && fs.existsSync(process.env.GITLEAKS_REPORT_PATH)) {
+    try {
+      const glRaw = JSON.parse(fs.readFileSync(process.env.GITLEAKS_REPORT_PATH, 'utf8') || '[]');
+      scannerFindings.scanners.gitleaks = {
+        executed: true,
+        leaksCount: Array.isArray(glRaw) ? glRaw.length : 0,
+        findings: Array.isArray(glRaw) ? glRaw.map((f) => ({ ruleId: f.RuleID, file: f.File, line: f.StartLine })) : []
+      };
+    } catch (e) {
+      scannerFindings.scanners.gitleaks = { executed: true, error: e.message, leaksCount: 0, findings: [] };
+    }
+  } else {
+    scannerFindings.scanners.gitleaks = { executed: false, note: 'Not attached in environment' };
+  }
+
+  const rootSev = scannerFindings.scanners.npmAuditRoot?.severities || {};
+  const feSev = scannerFindings.scanners.npmAuditFrontend?.severities || {};
+  const totalCrit = Number(rootSev.critical || 0) + Number(feSev.critical || 0);
+  const totalHigh = Number(rootSev.high || 0) + Number(feSev.high || 0);
+  const glLeaks = Number(scannerFindings.scanners.gitleaks?.leaksCount || 0);
+
   saveSuiteResults('security', 'Vulnerability & Security Audit (SignVision AI Vi v3)', results, { baseUrl: BASE_URL });
+  const passed = results.filter((r) => r.status === 'Passed').length;
+  const failed = results.length - passed;
+  const policyPassed = failed === 0 && totalCrit === 0 && totalHigh === 0 && glLeaks === 0;
+  scannerFindings.policyEvaluated = { passed: policyPassed, checkFailures: failed, criticalAdvisories: totalCrit, highAdvisories: totalHigh, secretLeaks: glLeaks };
+  fs.writeFileSync(path.join(DATA_DIR, 'security-findings.json'), JSON.stringify(scannerFindings, null, 2));
+
   const xlsxPath = await writeSuiteWorkbook(
     'Security_Report.xlsx',
-    'SignVision AI Vi v3 — Security & Vulnerability Report (60 Tests)',
+    `SignVision AI Vi v3 — Security & Vulnerability Report (${results.length} Tests)`,
     'Vulnerability & Security',
     results
   );
   const htmlPath = writeHtmlReport('Security_Report.html', 'SignVision AI Vi v3 — Security Audit Report', [
     { label: 'Vulnerability & Security', results }
   ]);
-  const passed = results.filter((r) => r.status === 'Passed').length;
-  const failed = results.length - passed;
-  console.log(`\nSecurity Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed`);
+  const suiteDurationMs = Date.now() - suiteStartedAt;
+
+  const scannerSection = [
+    '### Separate Vulnerability Scanner Output (Dependency & Secret Scanners)',
+    '',
+    `**Failure Policy**: ${scannerFindings.failurePolicy.rule}`,
+    `**Policy Result**: ${policyPassed ? 'PASS' : 'FAIL'}`,
+    '',
+    '| Scanner | Executed | Critical | High | Moderate | Low | Info | Notes |',
+    '|---|---|---:|---:|---:|---:|---:|---|',
+    `| npm audit (root) | ${scannerFindings.scanners.npmAuditRoot?.ok ? 'Yes' : 'Error'} | ${rootSev.critical || 0} | ${rootSev.high || 0} | ${rootSev.moderate || 0} | ${rootSev.low || 0} | ${rootSev.info || 0} | ${scannerFindings.scanners.npmAuditRoot?.error || `${(scannerFindings.scanners.npmAuditRoot?.advisories || []).length} advisory entries`} |`,
+    `| npm audit (frontend) | ${scannerFindings.scanners.npmAuditFrontend?.ok ? 'Yes' : 'Error'} | ${feSev.critical || 0} | ${feSev.high || 0} | ${feSev.moderate || 0} | ${feSev.low || 0} | ${feSev.info || 0} | ${scannerFindings.scanners.npmAuditFrontend?.error || `${(scannerFindings.scanners.npmAuditFrontend?.advisories || []).length} advisory entries`} |`,
+    `| gitleaks secret scan | ${scannerFindings.scanners.gitleaks?.executed ? 'Yes' : 'Skipped'} | - | ${glLeaks} | - | - | - | ${scannerFindings.scanners.gitleaks?.executed ? `${glLeaks} leak(s)` : scannerFindings.scanners.gitleaks?.note} |`
+  ].join('\n');
+
+  writeGithubStepSummary(
+    formatStandardSuiteSummary({
+      title: 'Vulnerability & Security Scan — 60 Checks',
+      results,
+      durationMs: suiteDurationMs,
+      extraSections: [scannerSection]
+    })
+  );
+
+  console.log(`\nSecurity Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed | Policy=${policyPassed ? 'PASS' : 'FAIL'} (${suiteDurationMs} ms)`);
   console.log(`Excel: ${xlsxPath}`);
   console.log(`HTML : ${htmlPath}`);
+  if (!policyPassed) process.exitCode = 1;
   return results;
 }
 

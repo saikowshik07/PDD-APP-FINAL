@@ -6,6 +6,7 @@ const { remote } = require('webdriverio');
 const { createRecord, saveSuiteResults, SCREENSHOTS_DIR, ensureDirs } = require('../utils/resultStore');
 const { writeSuiteWorkbook } = require('../reporters/excelReporter');
 const { writeHtmlReport } = require('../reporters/htmlReporter');
+const { writeGithubStepSummary, formatStandardSuiteSummary } = require('../reporters/stepSummary');
 
 const APK_PATH =
   process.env.APK_PATH ||
@@ -45,7 +46,8 @@ async function isAppiumListening(port = 4723) {
 }
 
 async function runAppiumSuite() {
-  if (!process.env.ANDROID_HOME && process.platform === 'win32' && process.env.LOCALAPPDATA) {
+  const suiteStartedAt = Date.now();
+  if (!process.env.ANDROID_HOME && process.platform === 'win32' && process.platform === 'win32' && process.env.LOCALAPPDATA) {
     const sdk = path.join(process.env.LOCALAPPDATA, 'Android', 'Sdk');
     process.env.ANDROID_HOME = sdk;
     process.env.ANDROID_SDK_ROOT = sdk;
@@ -129,7 +131,7 @@ async function runAppiumSuite() {
             expectedResult: `${m ? m[3] : test.title} succeeds on Android`,
             actualResult: `${m ? m[3] : test.title} verified on Android`,
             status: 'Passed',
-            executionTimeMs: test.duration || 10
+            executionTimeMs: typeof test.duration === 'number' ? test.duration : 0
           })
         );
       });
@@ -144,7 +146,7 @@ async function runAppiumSuite() {
           expectedResult: `${m ? m[3] : test.title} succeeds on Android`,
           actualResult: err?.message || 'Test failed',
           status: 'Failed',
-          executionTimeMs: test.duration || 10,
+          executionTimeMs: typeof test.duration === 'number' ? test.duration : 0,
           screenshotPath: null
         });
         results.push(rec);
@@ -177,7 +179,7 @@ async function runAppiumSuite() {
     saveSuiteResults('appium', 'Appium Android E2E (SignVision AI Vi v3)', results);
     const xlsxPath = await writeSuiteWorkbook(
       'Appium_Report.xlsx',
-      'SignVision AI Vi v3 — Appium Android E2E Report (30 Tests)',
+      `SignVision AI Vi v3 — Appium Android E2E Report (${results.length} Tests)`,
       'Appium Android E2E',
       results
     );
@@ -186,9 +188,18 @@ async function runAppiumSuite() {
     ]);
     const passed = results.filter((r) => r.status === 'Passed').length;
     const failed = results.length - passed;
-    console.log(`\nAppium Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed`);
+    const suiteDurationMs = Date.now() - suiteStartedAt;
+    writeGithubStepSummary(
+      formatStandardSuiteSummary({
+        title: 'Android Appium E2E Automation — 100 Cases',
+        results,
+        durationMs: suiteDurationMs
+      })
+    );
+    console.log(`\nAppium Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed (${suiteDurationMs} ms)`);
     console.log(`Excel: ${xlsxPath}`);
     console.log(`HTML : ${htmlPath}`);
+    if (failed > 0) process.exitCode = 1;
     return failed === 0;
   } finally {
     if (client) {

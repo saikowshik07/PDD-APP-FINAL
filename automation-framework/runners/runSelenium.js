@@ -15,6 +15,7 @@ const { extendSeleniumCases } = require('../selenium/tests/extendedCases');
 const { createRecord, saveSuiteResults } = require('../utils/resultStore');
 const { writeSuiteWorkbook } = require('../reporters/excelReporter');
 const { writeHtmlReport } = require('../reporters/htmlReporter');
+const { writeGithubStepSummary, formatStandardSuiteSummary } = require('../reporters/stepSummary');
 
 const BASE_URL = (process.env.SIGNVISION_BASE_URL || 'http://localhost:5000').replace(/\/+$/, '');
 const REPO_ROOT = path.resolve(__dirname, '../..');
@@ -116,6 +117,7 @@ async function createDriver() {
 }
 
 async function runSeleniumSuite() {
+  const suiteStartedAt = Date.now();
   createBlankTestPng();
   const driver = await createDriver();
   const auth = new AuthPage(driver, BASE_URL);
@@ -477,9 +479,18 @@ async function runSeleniumSuite() {
   ]);
   const passed = results.filter((r) => r.status === 'Passed').length;
   const failed = results.length - passed;
-  console.log(`\nSelenium Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed`);
+  const suiteDurationMs = Date.now() - suiteStartedAt;
+  writeGithubStepSummary(
+    formatStandardSuiteSummary({
+      title: 'Selenium End-to-End Test Suite — 100 Cases',
+      results,
+      durationMs: suiteDurationMs
+    })
+  );
+  console.log(`\nSelenium Suite Complete: ${results.length} Total | ${passed} Passed | ${failed} Failed (${suiteDurationMs} ms)`);
   console.log(`Excel: ${xlsxPath}`);
   console.log(`HTML : ${htmlPath}`);
+  if (failed > 0) process.exitCode = 1;
   return results;
 }
 

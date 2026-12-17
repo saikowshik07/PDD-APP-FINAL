@@ -1,0 +1,101 @@
+name: Selenium End-to-End Test Suite — 100 cases
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  selenium-e2e:
+    name: Selenium Web E2E (100 Cases)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies & Build Frontend
+        run: |
+          npm ci || npm install
+          cd frontend && (npm ci || npm install) && npm run build && cd ..
+          pip install -r backend/requirements.txt
+          cd automation-framework && npm install --no-audit --no-fund
+
+      - name: Start Isolated CI Backend & Inference Services
+        env:
+          JWT_SECRET: ci-selenium-ephemeral-secret-key-32ch!
+          SUPABASE_URL: ' '
+          SUPABASE_SERVICE_ROLE_KEY: ' '
+          SUPABASE_ANON_KEY: ' '
+          DB_FILE: /tmp/ci-db-selenium.json
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PYTHON_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+        run: |
+          rm -f /tmp/ci-db-selenium.json
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_selenium.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_selenium.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          node backend/server.js > /tmp/express_selenium.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              cat /tmp/express_selenium.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Run Selenium Headless Chrome Suite (100 Cases)
+        working-directory: automation-framework
+        timeout-minutes: 10
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          SELENIUM_BROWSER: chrome
+        run: npm run test:selenium
+
+      - name: Verify Selenium Test Inventory (100 Cases)
+        if: ${{ !cancelled() }}
+        working-directory: automation-framework
+        run: npm run verify:inventory -- --suite=selenium --strict
+
+      - name: Collect Backend Diagnostics
+        if: always()
+        run: |
+          mkdir -p automation-framework/reports/logs
+          cp /tmp/ai_selenium.log automation-framework/reports/logs/ai_selenium.log 2>/dev/null || true
+          cp /tmp/express_selenium.log automation-framework/reports/logs/express_selenium.log 2>/dev/null || true
+
+      - name: Upload Selenium Reports, Screenshots & Diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-e2e-reports
+          path: |
+            automation-framework/reports/Selenium_Report.xlsx
+            automation-framework/reports/Selenium_Report.html
+            automation-framework/reports/screenshots/
+            automation-framework/reports/data/selenium.json
+            automation-framework/reports/logs/

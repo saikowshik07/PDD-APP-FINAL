@@ -1,0 +1,118 @@
+name: Baseline Load Testing — 40 cases
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      load_profile:
+        description: 'Load profile (ci_baseline or optional stress_100vu_1m)'
+        required: false
+        default: 'ci_baseline'
+        type: choice
+        options:
+          - ci_baseline
+          - stress_100vu_1m
+
+jobs:
+  baseline-load-k6:
+    name: k6 Baseline Load Testing (40 Scenarios)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install k6 (v0.55.0)
+        run: |
+          curl -sSL https://github.com/grafana/k6/releases/download/v0.55.0/k6-v0.55.0-linux-amd64.tar.gz -o /tmp/k6.tar.gz
+          tar -xzf /tmp/k6.tar.gz -C /tmp
+          sudo mv /tmp/k6-v0.55.0-linux-amd64/k6 /usr/local/bin/k6
+          k6 version
+
+      - name: Install Dependencies & Build Frontend
+        run: |
+          npm ci || npm install
+          cd frontend && (npm ci || npm install) && npm run build && cd ..
+          pip install -r backend/requirements.txt
+          cd automation-framework && npm install --no-audit --no-fund
+
+      - name: Start Disposable SignVision Backend & Inference Services
+        env:
+          JWT_SECRET: ci-load-k6-ephemeral-secret-key-32ch!!
+          SUPABASE_URL: ' '
+          SUPABASE_SERVICE_ROLE_KEY: ' '
+          SUPABASE_ANON_KEY: ' '
+          DB_FILE: /tmp/ci-db-load.json
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PYTHON_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+        run: |
+          rm -f /tmp/ci-db-load.json
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_load.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_load.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          node backend/server.js > /tmp/express_load.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              cat /tmp/express_load.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Run k6 Load Suite (40 Scenarios)
+        working-directory: automation-framework
+        timeout-minutes: 5
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          K6_PROFILE: ${{ inputs.load_profile || 'ci_baseline' }}
+        run: npm run test:load
+
+      - name: Verify Load Scenario Inventory (40 Cases)
+        if: ${{ !cancelled() }}
+        working-directory: automation-framework
+        run: npm run verify:inventory -- --suite=load --strict
+
+      - name: Collect Backend Diagnostics
+        if: always()
+        run: |
+          mkdir -p automation-framework/reports/logs
+          cp /tmp/ai_load.log automation-framework/reports/logs/ai_load.log 2>/dev/null || true
+          cp /tmp/express_load.log automation-framework/reports/logs/express_load.log 2>/dev/null || true
+
+      - name: Upload Load Test Reports & k6 Telemetry Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: baseline-load-testing-reports
+          path: |
+            automation-framework/reports/Load_Report.xlsx
+            automation-framework/reports/Load_Report.html
+            automation-framework/reports/data/load.json
+            automation-framework/reports/data/k6-summary.json
+            automation-framework/reports/data/load-metrics.json
+            automation-framework/reports/logs/

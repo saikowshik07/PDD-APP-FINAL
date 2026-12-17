@@ -257,6 +257,7 @@ function extendMobileCases({
   });
 
   it('[Camera Permission] TC-APP-061: Revoking CAMERA permission shows Camera access required banner', async () => {
+    await driver.terminateApp(appPkg).catch(() => {});
     adbShell(['shell', 'pm', 'revoke', appPkg, 'android.permission.CAMERA']);
     await driver.activateApp(appPkg);
     await dashboard.waitUntilHomeLoaded();
@@ -268,7 +269,7 @@ function extendMobileCases({
   it('[Camera Permission] TC-APP-062: Denying runtime CAMERA prompt shows permission denied guidance', async () => {
     await stt.scrollToText('Start Camera');
     await stt.tapText('Start Camera', 6000);
-    const denyBtn = await $('android=new UiSelector().textMatches("(?i)deny|don\'t allow")');
+    const denyBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_deny.*")');
     await denyBtn.waitForDisplayed({ timeout: 8000 });
     await denyBtn.click();
     assert.equal(await stt.isTextVisible('Camera permission denied', 8000), true);
@@ -280,7 +281,7 @@ function extendMobileCases({
 
   it('[Camera Permission] TC-APP-064: Allowing runtime CAMERA permission recovers Start Camera live preview', async () => {
     await stt.tapText('Start Camera', 6000);
-    const allowBtn = await $('android=new UiSelector().textMatches("(?i)allow|while using the app")');
+    const allowBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_allow.*")');
     await allowBtn.waitForDisplayed({ timeout: 8000 });
     await allowBtn.click();
     if (await stt.isTextVisible('Start Camera', 3000)) {
@@ -460,12 +461,30 @@ function extendMobileCases({
     assert.equal(await sos.isTextVisible('Copy Message', 4000), true);
   });
 
-  it('[Settings] TC-APP-097: Settings displays BACKEND & CONNECTIVITY debug URL configuration card', async () => {
+  it('[Settings] TC-APP-097: Settings BACKEND & CONNECTIVITY recovers cleanly from unreachable backend URL via RESET DEFAULT', async () => {
     await dashboard.openTab('Settings');
     await settings.waitUntilLoaded();
     await settings.scrollToText('BACKEND & CONNECTIVITY');
     assert.equal(await settings.isTextVisible('ACTIVE BACKEND URL', 5000), true);
-    assert.equal(await settings.isTextVisible('RESET DEFAULT', 5000), true);
+    const urlInput = await $('(//android.widget.TextView[contains(@text,"ACTIVE BACKEND URL")]/following::android.widget.EditText)[1]');
+    await urlInput.clearValue();
+    await urlInput.setValue('http://10.0.2.2:5999');
+    await settings.hideKeyboardSafe();
+    await settings.tapText('APPLY & TEST', 6000);
+    await driver.pause(4500);
+    await dashboard.openTab('Sign-Text');
+    await stt.waitForText('Can’t connect', 12000);
+    assert.equal(await stt.isTextVisible('Can’t connect', 4000), true);
+    await dashboard.openTab('Settings');
+    await settings.waitUntilLoaded();
+    await settings.scrollToText('RESET DEFAULT');
+    await settings.tapText('RESET DEFAULT', 6000);
+    await driver.pause(2500);
+    await dashboard.openTab('Sign-Text');
+    await stt.waitUntilLoaded();
+    assert.equal(await stt.isTextVisible('Can’t connect', 1500), false);
+    await dashboard.openTab('Settings');
+    await settings.waitUntilLoaded();
   });
 
   it('[Settings] TC-APP-098: SAVE EMERGENCY CONTACT rejects invalid phone missing country code (+)', async () => {

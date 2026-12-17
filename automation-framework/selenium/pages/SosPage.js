@@ -12,6 +12,10 @@ class SosPage extends BasePage {
       window.open = (url) => { window.__qaOpenedUrls.push(String(url)); return { closed: false }; };
     `);
     await this.clickButtonContaining('OPEN WHATSAPP SOS');
+    await this.driver.wait(
+      async () => (await this.driver.executeScript('return (window.__qaOpenedUrls || []).length;')) > 0,
+      8000
+    );
     await this.waitForBodyContains('WhatsApp opened', 8000);
     return this.driver.executeScript('return window.__qaOpenedUrls || [];');
   }

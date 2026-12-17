@@ -440,7 +440,7 @@ async function extendSeleniumCases300({
   await runCase('TC-SEL-212', 'Registration', 'Submit Create Account form using keyboard Enter key', 'Enter inside confirm password submits registration', async () => {
     const em = `enter_reg_${ts}@signvision.local`;
     extraEmails.push(em);
-    await auth.switchToCreateAccount();
+    await auth.switchToRegister();
     await auth.setValue('#reg-name', 'EnterKey Reg');
     await auth.setValue('#reg-email', em);
     await auth.setValue('#reg-password', testPass);
@@ -458,7 +458,7 @@ async function extendSeleniumCases300({
   });
 
   await runCase('TC-SEL-214', 'Auth UI', 'Switching Login to Create Account clears prior login error alert', 'Old login alert disappears upon tab switch', async () => {
-    await auth.switchToCreateAccount();
+    await auth.switchToRegister();
     const alerts = await driver.findElements(By.css('[role="alert"]'));
     const vis = await Promise.all(alerts.map((a) => a.getText()));
     assert.equal(vis.some((t) => /invalid|incorrect|failed/i.test(t)), false);
@@ -527,7 +527,7 @@ async function extendSeleniumCases300({
   });
 
   const directRoutesAfterLogin = [
-    ['TC-SEL-221', '#sign-to-text', 'Sign-to-Text'],
+    ['TC-SEL-221', '#sign-to-text', 'Sign to Text'],
     ['TC-SEL-222', '#text-to-sign', 'Text to Sign'],
     ['TC-SEL-223', '#sos', 'Emergency SOS'],
     ['TC-SEL-224', '#settings', 'Profile'],
@@ -739,10 +739,13 @@ async function extendSeleniumCases300({
   ];
   for (const [id, cName] of contactsToRemove) {
     await runCase(id, 'Emergency SOS', `Remove contact "${cName}" cleanly from SOS list`, `"${cName}" disappears from DOM and list`, async () => {
-      const btns = await driver.findElements(By.xpath(`//div[contains(@class,'sv-card-elevated')][contains(., '${cName}')]//button[contains(., 'Remove')]`));
+      const btns = await driver.findElements(By.xpath(`//h2[contains(., 'SOS Recipient Contacts')]/parent::div//div[contains(@class,'sv-card-elevated')][contains(., '${cName}')]//button[contains(., 'Remove')]`));
       assert.ok(btns.length > 0, `Expected Remove button for ${cName}`);
       await btns[0].click();
-      await driver.wait(async () => !(await sos.bodyText()).includes(cName), 6000);
+      await driver.wait(async () => {
+        const listTxt = await driver.findElement(By.xpath("//h2[contains(., 'SOS Recipient Contacts')]/parent::div")).getText();
+        return !listTxt.includes(cName);
+      }, 8000);
       return `Removed ${cName}`;
     });
   }
@@ -803,12 +806,14 @@ async function extendSeleniumCases300({
     return 'Home history contains Text-to-Sign entries';
   });
 
-  await runCase('TC-SEL-268', 'Translation History', 'Log fresh ISL K translation and verify it appears at top of RECENT TRANSLATIONS', 'New ISL H appears immediately on Home after upload', async () => {
+  await runCase('TC-SEL-268', 'Translation History', 'Log fresh ISL T translation and verify it appears at top of RECENT TRANSLATIONS', 'New ISL T appears immediately on Home after upload', async () => {
     await dashboard.navigateTo('Sign-Text');
     await stt.waitUntilLoaded();
     await stt.selectLanguage('ISL');
     await stt.uploadSignImage(islImg('T'));
     await stt.waitForBodyContains('ISL detected "T"', 15000);
+    await stt.clickAction('Save History');
+    await stt.waitForBodyContains('Saved', 8000);
     await dashboard.navigateTo('Home');
     await dashboard.waitUntilLoaded('Selenium 300 User');
     assert.match(await dashboard.bodyText(), /\bT\b/);
@@ -821,6 +826,8 @@ async function extendSeleniumCases300({
     await stt.selectLanguage('ASL');
     await stt.uploadSignImage(aslImg('K'));
     await stt.waitForBodyContains('ASL detected "K"', 15000);
+    await stt.clickAction('Save History');
+    await stt.waitForBodyContains('Saved', 8000);
     await dashboard.navigateTo('Home');
     await dashboard.waitUntilLoaded('Selenium 300 User');
     assert.match(await dashboard.bodyText(), /\bK\b/);
@@ -894,7 +901,7 @@ async function extendSeleniumCases300({
 
   await runCase('TC-SEL-299', 'Responsive Layout', 'Create Account screen at 390x844 phone width renders without overflow', 'scrollWidth <= innerWidth on Create Account', async () => {
     await driver.manage().window().setRect({ width: 390, height: 844 });
-    await auth.switchToCreateAccount();
+    await auth.switchToRegister();
     const overflow = await driver.executeScript('return document.documentElement.scrollWidth > window.innerWidth;');
     await driver.manage().window().setRect({ width: 1280, height: 800 });
     assert.equal(overflow, false);

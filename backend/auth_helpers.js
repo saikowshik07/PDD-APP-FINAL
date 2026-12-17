@@ -19,6 +19,9 @@ function validateRegistrationInput(body) {
     if (typeof name !== 'string' || !name.trim()) {
         return { error: 'Full name is required', field: 'name', code: 'MISSING_NAME' };
     }
+    if (name.trim().length > 128) {
+        return { error: 'Full name exceeds 128 characters', field: 'name', code: 'NAME_TOO_LONG' };
+    }
     const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) {
         return { error: 'Email address is required', field: 'email', code: 'MISSING_EMAIL' };

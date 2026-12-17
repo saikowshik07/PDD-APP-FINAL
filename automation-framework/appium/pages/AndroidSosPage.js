@@ -5,6 +5,15 @@ class AndroidSosPage extends AndroidBasePage {
     await this.waitForText('TEST mode prefix', 10000);
   }
 
+  async deleteContact(name) {
+    const label = `Delete ${name}`;
+    const selector = `new UiSelector().description("${label}")`;
+    const button = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(${selector})`);
+    await button.waitForDisplayed({ timeout: 6000 });
+    await button.click();
+    await this.byDesc(label).waitForDisplayed({ timeout: 8000, reverse: true });
+  }
+
   async openAddContactDialog() {
     await this.scrollToText('SOS RECIPIENT CONTACTS');
     await this.tapDesc('Add Contact', 8000);

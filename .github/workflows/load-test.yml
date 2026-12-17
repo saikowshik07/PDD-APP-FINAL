@@ -50,6 +50,8 @@ jobs:
           SUPABASE_URL: ' '
           SUPABASE_SERVICE_ROLE_KEY: ' '
           SUPABASE_ANON_KEY: ' '
+          NODE_ENV: test
+          CI_LOAD_TEST: 'true'
           DB_FILE: /tmp/ci-db-load.json
           INFERENCE_SERVICE_URL: http://127.0.0.1:8000
           PYTHON_SERVICE_URL: http://127.0.0.1:8000

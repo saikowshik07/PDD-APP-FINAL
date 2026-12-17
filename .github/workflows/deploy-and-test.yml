@@ -6,6 +6,11 @@ on:
   pull_request:
     branches: [ main ]
   workflow_dispatch:
+    inputs:
+      deploy_pages:
+        description: Publish frontend and reports to GitHub Pages after tests pass
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -114,12 +119,12 @@ jobs:
         run: npm run verify:inventory -- --suite=selenium --strict
 
       - name: Build GitHub Pages Frontend
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_pages }}
         working-directory: frontend
         run: npx vite build --base="/${{ github.event.repository.name }}/"
 
       - name: Bundle HTML & Security Reports into Frontend Dist for Pages
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_pages }}
         run: |
           mkdir -p frontend/dist/reports/latest "frontend/dist/reports/history/build-${{ github.run_number }}"
           if [ -f automation-framework/reports/Selenium_Report.html ]; then
@@ -154,7 +159,7 @@ jobs:
             automation-framework/reports/logs/
 
       - name: Upload GitHub Pages Artifact
-        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        if: ${{ success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_pages }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: frontend/dist
@@ -162,7 +167,7 @@ jobs:
   deploy-pages:
     name: Deploy Frontend & Reports to GitHub Pages
     needs: web-e2e-and-security
-    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    if: ${{ success() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.deploy_pages }}
     runs-on: ubuntu-latest
     environment:
       name: github-pages

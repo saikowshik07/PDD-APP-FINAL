@@ -190,7 +190,11 @@ fun SettingsScreen(
                         emergencyError = "Enter a valid number with country code (e.g. +919876543210)."
                         return@Button
                     }
-                    val cleanName = emergencyNameInput.trim().ifEmpty { "Emergency Contact" }
+                    val cleanName = emergencyNameInput.trim()
+                    if (cleanName.isEmpty()) {
+                        emergencyError = "Enter a contact name."
+                        return@Button
+                    }
                     sessionManager.emergencyContactName = cleanName
                     sessionManager.emergencyContactPhone = normalized
                     sessionManager.sosIncludeLocation = includeLocationOptIn

@@ -118,6 +118,7 @@ function extendMobileCases({
       });
       await dashboard.waitUntilHomeLoaded();
       try {
+        await dashboard.scrollToText(homeRole);
         assert.equal(await dashboard.isTextVisible(homeRole, 5000), true);
       } finally {
         await dashboard.logout();
@@ -132,6 +133,7 @@ function extendMobileCases({
       password: qaPass,
       userTypeLabel: 'General Public'
     });
+    await auth.scrollToTop();
     assert.equal(await auth.isTextVisible('Create Account', 6000), true);
     assert.equal(await dashboard.isTextVisible('RECENT TRANSLATIONS', 1500), false);
   });
@@ -309,15 +311,12 @@ function extendMobileCases({
   it('[Camera Permission] TC-APP-064: Allowing runtime CAMERA permission recovers Start Camera live preview', async () => {
     await stt.scrollToExactText('Start Camera');
     await stt.tapExactText('Start Camera', 6000);
-    let allowBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_allow.*")');
-    if (!(await allowBtn.isDisplayed().catch(() => false))) {
-      allowBtn = await $('android=new UiSelector().textMatches("(?i).*(allow|while using).*")');
-    }
-    await allowBtn.waitForDisplayed({ timeout: 8000 });
+    // API 29 presents the permission dialog asynchronously. The grant callback
+    // starts the preview, so a second tap can stop it during recomposition.
+    const allowBtn = await $('android=new UiSelector().resourceIdMatches(".*:id/permission_allow(_foreground_only)?_button")');
+    await allowBtn.waitForDisplayed({ timeout: 10000 });
     await allowBtn.click();
-    if (await stt.isTextVisible('Start Camera', 3000)) {
-      await stt.tapExactText('Start Camera', 6000);
-    }
+    await stt.scrollToExactText('Stop Camera');
     assert.equal(await stt.isTextVisible('Stop Camera', 10000), true);
   });
 
@@ -490,9 +489,7 @@ function extendMobileCases({
     await sos.saveDialogContact('Temp Mobile QA', '+919777666555');
     await sos.scrollToText('Temp Mobile QA');
     assert.equal(await sos.isTextVisible('Temp Mobile QA', 6000), true);
-    const deleteBtns = await $$('~Delete');
-    assert.equal(deleteBtns.length > 0, true);
-    await deleteBtns[deleteBtns.length - 1].click();
+    await sos.deleteContact('Temp Mobile QA');
     await driver.pause(1500);
     assert.equal(await sos.isTextVisible('Temp Mobile QA', 2500), false);
   });

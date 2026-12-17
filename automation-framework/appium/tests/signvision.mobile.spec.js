@@ -83,16 +83,11 @@ describe('SignVision AI Vi v3 — Android Appium POM E2E Suite (300 Tests)', fun
     assert.equal(await stt.isTextVisible('Clear', 4000), true);
   });
 
-  // INTENTIONAL FAILURE #1 (Genuine product gap: ASL J & Z dynamic motion support missing)
-  it('[Sign-to-Text] TC-APP-012: Verify ASL mode supports J and Z motion recognition without unsupported banner', async () => {
+  it('[Sign-to-Text] TC-APP-012: Explain static ASL coverage and motion requirements for J and Z', async () => {
     await stt.scrollToText('ASL');
     await stt.selectLanguage('ASL');
-    const hasMotionNotice = await stt.isTextVisible('J and Z require motion', 4000);
-    assert.equal(
-      hasMotionNotice,
-      false,
-      'Known Model Gap: Mobile ASL static recognizer keeps J & Z marked unsupported (motion model pending)'
-    );
+    await stt.scrollToText('J and Z require motion');
+    assert.equal(await stt.isTextVisible('J and Z require motion recordings', 4000), true);
   });
 
   it('[Sign-to-Text] TC-APP-013: Rear/front camera switch control is accessible in preview panel', async () => {

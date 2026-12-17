@@ -93,6 +93,11 @@ async function runAppiumSuite() {
           ? { 'appium:platformVersion': process.env.ANDROID_PLATFORM_VERSION }
           : {}),
         'appium:automationName': 'UiAutomator2',
+        // Use Android's XPath 1 engine for following:: selectors (XPath 2 throws ListItr casts).
+        'appium:settings[enforceXPath1]': true,
+        // Preview and animation frames keep Compose busy. Use explicit element waits.
+        'appium:settings[waitForIdleTimeout]': 500,
+        'appium:settings[waitForSelectorTimeout]': 1000,
         'appium:app': APK_PATH,
         'appium:appPackage': 'com.example.signvisionai',
         'appium:appActivity': 'com.example.signvisionai.MainActivity',
@@ -138,6 +143,7 @@ async function runAppiumSuite() {
       runner.on('fail', (test, err) => {
         const m = test.title.match(/^\[(.*?)\]\s+(TC-APP-(?:SMK-)?\d+):\s+(.*)$/);
         const id = m ? m[2] : `TC-APP-${String(results.length + 1).padStart(3, '0')}`;
+        console.error(id, err.message?.split('\n')[0]?.slice(0, 300));
         const shotPath = path.join(SCREENSHOTS_DIR, `${id}.png`);
         const rec = createRecord({
           id,

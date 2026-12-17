@@ -191,7 +191,7 @@ async function runAppiumSuite() {
     const suiteDurationMs = Date.now() - suiteStartedAt;
     writeGithubStepSummary(
       formatStandardSuiteSummary({
-        title: 'Android Appium E2E Automation — 100 Cases',
+        title: 'Android Appium E2E Automation — 300 Cases',
         results,
         durationMs: suiteDurationMs
       })

@@ -68,16 +68,18 @@ fi
 
 if [ "$APPIUM_SMOKE" != "true" ]; then
   echo "Pushing ISL/ASL/blank test fixtures to emulator /sdcard/Download..."
-  for f in A B C E F G H I L O Q S T M; do
-    if [ -f "${REPO_ROOT}/backend/sign_media/isl/${f}.jpg" ]; then
-      adb push "${REPO_ROOT}/backend/sign_media/isl/${f}.jpg" "/sdcard/Download/isl_${f}.jpg" >/dev/null
-      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/isl_${f}.jpg" >/dev/null || true
+  for p in "${REPO_ROOT}"/backend/sign_media/isl/*.jpg; do
+    if [ -f "$p" ]; then
+      base="isl_$(basename "$p")"
+      adb push "$p" "/sdcard/Download/${base}" >/dev/null
+      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/${base}" >/dev/null || true
     fi
   done
-  for f in A B C D E F G H I K L M N O P Q R S T U W X Y; do
-    if [ -f "${REPO_ROOT}/backend/sign_media/asl/${f}.jpg" ]; then
-      adb push "${REPO_ROOT}/backend/sign_media/asl/${f}.jpg" "/sdcard/Download/asl_${f}.jpg" >/dev/null
-      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/asl_${f}.jpg" >/dev/null || true
+  for p in "${REPO_ROOT}"/backend/sign_media/asl/*.jpg; do
+    if [ -f "$p" ]; then
+      base="asl_$(basename "$p")"
+      adb push "$p" "/sdcard/Download/${base}" >/dev/null
+      adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/${base}" >/dev/null || true
     fi
   done
   node -e "

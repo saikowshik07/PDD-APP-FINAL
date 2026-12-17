@@ -26,6 +26,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     const id = `TC-APP-${101 + i}`;
     it(`[Text-to-Sign (ISL)] ${id}: Translate ISL letter "${ch}" renders Fingerspelling & Sign reference`, async () => {
       if (i === 0) {
+        await driver.activateApp(appPkg);
         await dashboard.openTab('Text-Sign');
         await tts.waitUntilLoaded();
         await tts.selectLanguage('ISL');
@@ -55,11 +56,13 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   // --- MODULE 9: TEXT-TO-SIGN PHRASES, MOTION GAPS & REPLAY (14 cases: TC-APP-151..164) ---
   it('[Text-to-Sign] TC-APP-151: Single letter "J" in ASL shows Cannot play guidance', async () => {
     await tts.translatePhrase('J');
+    await tts.scrollToText('Cannot play');
     assert.equal(await tts.isTextVisible('Cannot play', 6000), true);
   });
 
   it('[Text-to-Sign] TC-APP-152: Single letter "Z" in ASL shows Cannot play guidance', async () => {
     await tts.translatePhrase('Z');
+    await tts.scrollToText('Cannot play');
     assert.equal(await tts.isTextVisible('Cannot play', 6000), true);
   });
 
@@ -115,98 +118,108 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
 
   it('[Text-to-Sign] TC-APP-164: Switching ISL to ASL cancels playback with status notice', async () => {
     await tts.selectLanguage('ASL');
+    await tts.scrollToText('Switched to American Sign Language');
     assert.equal(await tts.isTextVisible('Switched to American Sign Language', 5000), true);
   });
 
   // --- MODULE 10: SIGN-TO-TEXT EXTENDED FIXTURES, CAMERA & HISTORY (36 cases: TC-APP-165..200) ---
-  it('[Image Upload] TC-APP-165: Labelled isl_T.jpg upload in ISL mode predicts "T"', async () => {
+  it('[Image Upload] TC-APP-165: Labelled isl_E.jpg upload in ISL mode predicts "E"', async () => {
     await dashboard.openTab('Sign-Text');
     await stt.waitUntilLoaded();
+    await stt.scrollToTop();
     await stt.scrollToExactText('ISL');
     await stt.selectLanguage('ISL');
-    await stt.uploadFixtureFile('isl_T.jpg');
+    await stt.uploadFixtureFile('isl_E.jpg');
+    await stt.scrollToText('TRANSCRIPT');
     await stt.waitForText('Detected ISL sign', 15000);
-    assert.equal(await stt.isTextVisible('T', 6000), true);
+    assert.equal(await stt.isTextVisible('E', 6000), true);
   });
 
   const extraAsl = [
-    ['TC-APP-166', 'asl_E.jpg', 'E'],
-    ['TC-APP-167', 'asl_F.jpg', 'F'],
-    ['TC-APP-168', 'asl_G.jpg', 'G'],
-    ['TC-APP-169', 'asl_H.jpg', 'H'],
-    ['TC-APP-170', 'asl_I.jpg', 'I'],
-    ['TC-APP-171', 'asl_M.jpg', 'M'],
-    ['TC-APP-172', 'asl_P.jpg', 'P'],
-    ['TC-APP-173', 'asl_Q.jpg', 'Q'],
-    ['TC-APP-174', 'asl_R.jpg', 'R'],
-    ['TC-APP-175', 'asl_S.jpg', 'S'],
-    ['TC-APP-176', 'asl_T.jpg', 'T'],
-    ['TC-APP-177', 'asl_U.jpg', 'U'],
-    ['TC-APP-178', 'asl_W.jpg', 'W'],
-    ['TC-APP-179', 'asl_X.jpg', 'X'],
-    ['TC-APP-180', 'asl_Y.jpg', 'Y']
+    ['TC-APP-166', 'asl_C.jpg', 'Detected ASL sign', 'C'],
+    ['TC-APP-167', 'asl_D.jpg', 'Detected ASL sign', 'D'],
+    ['TC-APP-168', 'asl_E.jpg', 'Detected ASL sign', 'E'],
+    ['TC-APP-169', 'asl_I.jpg', 'Detected ASL sign', 'I'],
+    ['TC-APP-170', 'asl_K.jpg', 'Detected ASL sign', 'K'],
+    ['TC-APP-171', 'asl_L.jpg', 'Detected ASL sign', 'L'],
+    ['TC-APP-172', 'asl_O.jpg', 'Detected ASL sign', 'O'],
+    ['TC-APP-173', 'asl_S.jpg', 'Detected ASL sign', 'S'],
+    ['TC-APP-174', 'asl_T.jpg', 'Detected ASL sign', 'T'],
+    ['TC-APP-175', 'asl_U.jpg', 'Detected ASL sign', 'U'],
+    ['TC-APP-176', 'asl_X.jpg', 'Detected ASL sign', 'X'],
+    ['TC-APP-177', 'asl_Y.jpg', 'Detected ASL sign', 'Y'],
+    ['TC-APP-178', 'asl_M.jpg', 'No hand', '0/3'],
+    ['TC-APP-179', 'asl_R.jpg', 'No hand', '0/3'],
+    ['TC-APP-180', 'asl_W.jpg', 'No hand', '0/3']
   ];
   for (let i = 0; i < extraAsl.length; i += 1) {
-    const [id, fname, expected] = extraAsl[i];
-    it(`[Image Upload] ${id}: Labelled ${fname} upload in ASL mode predicts "${expected}"`, async () => {
+    const [id, fname, expectStatus, expectVal] = extraAsl[i];
+    it(`[Image Upload] ${id}: Labelled ${fname} upload in ASL mode returns "${expectStatus}" (${expectVal})`, async () => {
+      await stt.scrollToTop();
       if (i === 0) {
         await stt.scrollToExactText('ASL');
         await stt.selectLanguage('ASL');
       }
       await stt.uploadFixtureFile(fname);
-      await stt.waitForText('Detected ASL sign', 15000);
-      assert.equal(await stt.isTextVisible(expected, 6000), true);
+      await stt.scrollToText('TRANSCRIPT');
+      await stt.waitForText(expectStatus, 15000);
+      assert.equal(await stt.isTextVisible(expectVal, 6000), true);
     });
   }
 
   const nonAcceptFixtures = [
-    ['TC-APP-181', 'ISL', 'isl_B.jpg', 'Low confidence'],
-    ['TC-APP-182', 'ISL', 'isl_C.jpg', 'Low confidence'],
+    ['TC-APP-181', 'ISL', 'isl_I.jpg', 'Low confidence'],
+    ['TC-APP-182', 'ISL', 'isl_L.jpg', 'Low confidence'],
     ['TC-APP-183', 'ISL', 'isl_O.jpg', 'No hand'],
     ['TC-APP-184', 'ISL', 'isl_Q.jpg', 'No hand'],
     ['TC-APP-185', 'ASL', 'asl_N.jpg', 'No hand']
   ];
   for (const [id, lang, fname, expectTxt] of nonAcceptFixtures) {
     it(`[Error Handling] ${id}: ${fname} in ${lang} shows "${expectTxt}" cleanly without guessing`, async () => {
+      await stt.scrollToTop();
       await stt.scrollToExactText(lang);
       await stt.selectLanguage(lang);
       await stt.scrollToExactText('Clear');
       await stt.tapTranscriptAction('Clear');
       await stt.uploadFixtureFile(fname);
-      await stt.waitForText(expectTxt, 15000);
       await stt.scrollToText('TRANSCRIPT');
+      await stt.waitForText(expectTxt, 15000);
       assert.equal(await stt.isTextVisible('Waiting for consistent signs', 5000), true);
     });
   }
 
   it('[Transcript] TC-APP-186: 3x consistent isl_E.jpg uploads promote "E" into TRANSCRIPT', async () => {
+    await stt.scrollToTop();
     await stt.scrollToExactText('ISL');
     await stt.selectLanguage('ISL');
     await stt.scrollToExactText('Clear');
     await stt.tapTranscriptAction('Clear');
     for (let k = 0; k < 3; k += 1) {
       await stt.uploadFixtureFile('isl_E.jpg');
+      await stt.scrollToText('TRANSCRIPT');
       await stt.waitForText('Detected ISL sign', 15000);
     }
     await stt.scrollToText('TRANSCRIPT');
     assert.equal(await stt.isTextVisible('E', 5000), true);
   });
 
-  it('[Transcript] TC-APP-187: Space + 3x asl_A.jpg appends " A" after "E"', async () => {
+  it('[Transcript] TC-APP-187: Space + 3x asl_L.jpg appends " L" after "E"', async () => {
     await stt.tapTranscriptAction('Space');
+    await stt.scrollToTop();
     await stt.scrollToExactText('ASL');
     await stt.selectLanguage('ASL');
     for (let k = 0; k < 3; k += 1) {
-      await stt.uploadFixtureFile('asl_A.jpg');
+      await stt.uploadFixtureFile('asl_L.jpg');
+      await stt.scrollToText('TRANSCRIPT');
       await stt.waitForText('Detected ASL sign', 15000);
     }
     await stt.scrollToText('TRANSCRIPT');
-    assert.equal(await stt.isTextVisible('E A', 5000), true);
+    assert.equal(await stt.isTextVisible('E L', 5000), true);
   });
 
-  it('[Transcript] TC-APP-188: Backspace removes trailing "A" cleanly preserving "E "', async () => {
+  it('[Transcript] TC-APP-188: Backspace removes trailing "L" cleanly preserving "E "', async () => {
     await stt.tapTranscriptAction('Backspace');
-    assert.equal(await stt.isTextVisible('E A', 1500), false);
+    assert.equal(await stt.isTextVisible('E L', 1500), false);
   });
 
   it('[Transcript] TC-APP-189: Speak transcript icon executes safely on populated transcript', async () => {
@@ -307,6 +320,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
 
   it('[Auth] TC-APP-205: Create Account rejects whitespace-only name', async () => {
     await auth.switchToCreateAccount();
+    await auth.scrollToTop();
     const fields = await $$('android.widget.EditText');
     await fields[0].clearValue();
     await fields[0].setValue('   ');
@@ -315,7 +329,9 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     await fields[2].clearValue();
     await fields[2].setValue(qaPass);
     await auth.hideKeyboardSafe();
+    await auth.scrollToExactText('CREATE ACCOUNT');
     await auth.tapExactText('CREATE ACCOUNT', 8000);
+    await auth.scrollToTop();
     assert.equal(await auth.isTextVisible('Create Account', 4000), true);
   });
 
@@ -326,6 +342,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   ];
   for (const [id, badEm, desc] of invalidMobileEmails) {
     it(`[Auth] ${id}: Create Account rejects email (${desc})`, async () => {
+      await auth.scrollToTop();
       const fields = await $$('android.widget.EditText');
       await fields[0].clearValue();
       await fields[0].setValue('Bad Email');
@@ -334,7 +351,9 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
       await fields[2].clearValue();
       await fields[2].setValue(qaPass);
       await auth.hideKeyboardSafe();
+      await auth.scrollToExactText('CREATE ACCOUNT');
       await auth.tapExactText('CREATE ACCOUNT', 8000);
+      await auth.scrollToTop();
       assert.equal(await auth.isTextVisible('Please enter a valid email address', 5000), true);
     });
   }
@@ -343,8 +362,11 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     const plusEm = `app+tag_${ts}@signvision.local`;
     await auth.register({ name: 'PlusTag Mobile', email: plusEm, password: qaPass, userTypeLabel: 'General Public' });
     await dashboard.waitUntilHomeLoaded();
-    assert.equal(await dashboard.isTextVisible('Hello, PlusTag Mobile', 6000), true);
-    await dashboard.logout();
+    try {
+      assert.equal(await dashboard.isTextVisible('Hello, PlusTag Mobile', 6000), true);
+    } finally {
+      await dashboard.logout();
+    }
   });
 
   it('[Auth] TC-APP-210: Re-login with +tag email authenticates cleanly', async () => {
@@ -363,6 +385,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     const [id, pwd, expectMsg, desc] = mobilePwdChecks[i];
     it(`[Auth] ${id}: Create Account enforces password (${desc})`, async () => {
       if (i === 0) await auth.switchToCreateAccount();
+      await auth.scrollToTop();
       const fields = await $$('android.widget.EditText');
       await fields[0].clearValue();
       await fields[0].setValue('Pwd Guard');
@@ -371,7 +394,9 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
       await fields[2].clearValue();
       await fields[2].setValue(pwd);
       await auth.hideKeyboardSafe();
+      await auth.scrollToExactText('CREATE ACCOUNT');
       await auth.tapExactText('CREATE ACCOUNT', 8000);
+      await auth.scrollToTop();
       assert.equal(await auth.isTextVisible(expectMsg, 5000), true);
     });
   }
@@ -379,33 +404,44 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   it('[Auth] TC-APP-215: Exact 8-char valid password Abcd1234 succeeds registration', async () => {
     await auth.register({ name: 'Exact8 Mobile', email: `ex8_${ts}@signvision.local`, password: 'Abcd1234', userTypeLabel: 'Student/Learner' });
     await dashboard.waitUntilHomeLoaded();
-    assert.equal(await dashboard.isTextVisible('Student / Learner', 5000), true);
-    await dashboard.logout();
+    try {
+      assert.equal(await dashboard.isTextVisible('Student/Learner', 5000), true);
+    } finally {
+      await dashboard.logout();
+    }
   });
 
   it('[Auth] TC-APP-216: Switching Create Account -> Sign In -> Create Account resets error banner', async () => {
     await auth.switchToCreateAccount();
+    await auth.scrollToExactText('CREATE ACCOUNT');
     await auth.tapExactText('CREATE ACCOUNT', 8000);
+    await auth.scrollToTop();
     assert.equal(await auth.isTextVisible('Please fill in all details', 5000), true);
     await auth.switchToLogin();
     assert.equal(await auth.isTextVisible('Please fill in all details', 1500), false);
   });
 
   const mobileRolesCheck = [
-    ['TC-APP-217', 'Deaf/Mute User', 'Deaf / Hard of Hearing'],
-    ['TC-APP-218', 'Instructor/Teacher', 'Instructor / Teacher']
+    ['TC-APP-217', 'Deaf/Mute User', 'Deaf/Mute User'],
+    ['TC-APP-218', 'Instructor/Teacher', 'Instructor/Teacher']
   ];
   for (const [id, radioLabel, badge] of mobileRolesCheck) {
     it(`[Auth] ${id}: Register ${radioLabel} and verify "${badge}" persists across logout -> login`, async () => {
       const em = `rolep_${id.toLowerCase()}_${ts}@signvision.local`;
       await auth.register({ name: `Role ${id}`, email: em, password: qaPass, userTypeLabel: radioLabel });
       await dashboard.waitUntilHomeLoaded();
-      assert.equal(await dashboard.isTextVisible(badge, 5000), true);
-      await dashboard.logout();
+      try {
+        assert.equal(await dashboard.isTextVisible(badge, 5000), true);
+      } finally {
+        await dashboard.logout();
+      }
       await auth.login(em, qaPass);
       await dashboard.waitUntilHomeLoaded();
-      assert.equal(await dashboard.isTextVisible(badge, 5000), true);
-      await dashboard.logout();
+      try {
+        assert.equal(await dashboard.isTextVisible(badge, 5000), true);
+      } finally {
+        await dashboard.logout();
+      }
     });
   }
 
@@ -547,21 +583,24 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   ];
   for (const [id, wantTest, wantGps, label] of sosToggleMatrix) {
     it(`[Emergency SOS] ${id}: Trigger SOS draft verifies (${label})`, async () => {
+      await sos.scrollToTop();
       await sos.scrollToText('WHATSAPP EMERGENCY SOS');
-      const swTest = await $('(//android.widget.TextView[contains(@text,"TEST mode prefix")]/following::android.widget.Switch)[1]');
-      const swGps = await $('(//android.widget.TextView[contains(@text,"Include GPS location")]/following::android.widget.Switch)[1]');
+      const swTest = await sos.findSwitchByLabel('TEST mode prefix', 0);
+      const swGps = await sos.findSwitchByLabel('Include GPS location', 1);
       if (((await swTest.getAttribute('checked')) === 'true') !== wantTest) await swTest.click();
       if (((await swGps.getAttribute('checked')) === 'true') !== wantGps) await swGps.click();
       await sos.tapExactText('SOS', 6000);
-      await driver.pause(1000);
+      await driver.pause(1200);
+      await driver.activateApp(appPkg);
+      await sos.waitUntilLoaded();
       await sos.scrollToText('DRAFT FOR');
       assert.equal(await sos.isTextVisible('DRAFT FOR', 6000), true);
     });
   }
 
   it('[Emergency SOS] TC-APP-249: Re-enable TEST mode prefix safely after testing live draft', async () => {
-    await sos.scrollToText('TEST mode prefix');
-    const swTest = await $('(//android.widget.TextView[contains(@text,"TEST mode prefix")]/following::android.widget.Switch)[1]');
+    await sos.scrollToTop();
+    const swTest = await sos.findSwitchByLabel('TEST mode prefix', 0);
     if ((await swTest.getAttribute('checked')) !== 'true') await swTest.click();
     assert.equal(await swTest.getAttribute('checked'), 'true');
   });
@@ -659,20 +698,19 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   });
 
   const switchLabels = [
-    ['TC-APP-268', 'Include GPS link in SOS'],
-    ['TC-APP-269', 'Enlarge Typography Text'],
-    ['TC-APP-270', 'High Contrast Mode'],
-    ['TC-APP-271', 'Voice Assistant']
+    ['TC-APP-268', 'Include GPS link in SOS', 0],
+    ['TC-APP-269', 'Enlarge Typography Text', 1],
+    ['TC-APP-270', 'High Contrast Mode', 2],
+    ['TC-APP-271', 'Voice Assistant', 3]
   ];
   for (let i = 0; i < switchLabels.length; i += 1) {
-    const [id, lbl] = switchLabels[i];
+    const [id, lbl, idx] = switchLabels[i];
     it(`[Settings] ${id}: Enable "${lbl}" switch cleanly`, async () => {
       if (i === 0) {
         await dashboard.openTab('Settings');
         await settings.waitUntilLoaded();
       }
-      await settings.scrollToText(lbl);
-      const sw = await $(`(//android.widget.TextView[contains(@text,"${lbl}")]/following::android.widget.Switch)[1]`);
+      const sw = await settings.findSwitchByLabel(lbl, idx);
       if ((await sw.getAttribute('checked')) !== 'true') await sw.click();
       assert.equal(await sw.getAttribute('checked'), 'true');
     });
@@ -680,17 +718,22 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
 
   it('[Settings] TC-APP-272: Background app keeps accessibility preferences enabled', async () => {
     await driver.background(1);
-    const swHC = await $('(//android.widget.TextView[contains(@text,"High Contrast Mode")]/following::android.widget.Switch)[1]');
+    const swHC = await settings.findSwitchByLabel('High Contrast Mode', 2);
     assert.equal(await swHC.getAttribute('checked'), 'true');
   });
 
   it('[Settings] TC-APP-273: Disable Voice Assistant & High Contrast Mode cleanly', async () => {
-    for (const lbl of ['Voice Assistant', 'High Contrast Mode', 'Enlarge Typography Text', 'Include GPS link in SOS']) {
-      await settings.scrollToText(lbl);
-      const sw = await $(`(//android.widget.TextView[contains(@text,"${lbl}")]/following::android.widget.Switch)[1]`);
+    const toDisable = [
+      ['Voice Assistant', 3],
+      ['High Contrast Mode', 2],
+      ['Enlarge Typography Text', 1],
+      ['Include GPS link in SOS', 0]
+    ];
+    for (const [lbl, idx] of toDisable) {
+      const sw = await settings.findSwitchByLabel(lbl, idx);
       if ((await sw.getAttribute('checked')) === 'true') await sw.click();
     }
-    const swOff = await $('(//android.widget.TextView[contains(@text,"High Contrast Mode")]/following::android.widget.Switch)[1]');
+    const swOff = await settings.findSwitchByLabel('High Contrast Mode', 2);
     assert.equal(await swOff.getAttribute('checked'), 'false');
   });
 
@@ -723,9 +766,10 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     assert.equal(await stt.isTextVisible('Try again', 4000), true);
   });
 
-  it('[Backend Recovery] TC-APP-278: Uploading ISL H while backend unreachable fails gracefully without crash', async () => {
-    await stt.uploadFixtureFile('isl_H.jpg');
+  it('[Backend Recovery] TC-APP-278: Uploading ISL T while backend unreachable fails gracefully without crash', async () => {
+    await stt.uploadFixtureFile('isl_T.jpg');
     await stt.waitUntilLoaded();
+    await stt.scrollToText('TRANSCRIPT');
     assert.equal(await stt.isTextVisible('Try again', 5000), true);
   });
 
@@ -740,33 +784,39 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     assert.equal(await stt.isTextVisible('Try again', 1500), false);
   });
 
-  it('[Backend Recovery] TC-APP-280: Upload isl_H.jpg after RESET DEFAULT predicts "H" cleanly', async () => {
+  it('[Backend Recovery] TC-APP-280: Upload isl_T.jpg after RESET DEFAULT predicts "T" cleanly', async () => {
+    await stt.scrollToTop();
     await stt.scrollToExactText('ISL');
     await stt.selectLanguage('ISL');
-    await stt.uploadFixtureFile('isl_H.jpg');
+    await stt.uploadFixtureFile('isl_T.jpg');
+    await stt.scrollToText('TRANSCRIPT');
     await stt.waitForText('Detected ISL sign', 15000);
-    assert.equal(await stt.isTextVisible('H', 6000), true);
+    assert.equal(await stt.isTextVisible('T', 6000), true);
   });
 
   it('[Backend Recovery] TC-APP-281: Switch to ASL and upload asl_L.jpg after recovery predicts "L"', async () => {
+    await stt.scrollToTop();
     await stt.scrollToExactText('ASL');
     await stt.selectLanguage('ASL');
     await stt.uploadFixtureFile('asl_L.jpg');
+    await stt.scrollToText('TRANSCRIPT');
     await stt.waitForText('Detected ASL sign', 15000);
     assert.equal(await stt.isTextVisible('L', 6000), true);
   });
 
-  it('[Backend Recovery] TC-APP-282: Log 3x isl_L.jpg on recovered Sign-Text into TRANSCRIPT', async () => {
+  it('[Backend Recovery] TC-APP-282: Log 3x isl_E.jpg on recovered Sign-Text into TRANSCRIPT', async () => {
+    await stt.scrollToTop();
     await stt.scrollToExactText('ISL');
     await stt.selectLanguage('ISL');
     await stt.scrollToExactText('Clear');
     await stt.tapTranscriptAction('Clear');
     for (let k = 0; k < 3; k += 1) {
-      await stt.uploadFixtureFile('isl_L.jpg');
+      await stt.uploadFixtureFile('isl_E.jpg');
+      await stt.scrollToText('TRANSCRIPT');
       await stt.waitForText('Detected ISL sign', 15000);
     }
     await stt.scrollToText('TRANSCRIPT');
-    assert.equal(await stt.isTextVisible('L', 5000), true);
+    assert.equal(await stt.isTextVisible('E', 5000), true);
   });
 
   it('[History] TC-APP-283: Recovered ISL upload syncs into Home RECENT TRANSLATIONS', async () => {

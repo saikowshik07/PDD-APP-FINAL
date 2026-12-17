@@ -6,11 +6,13 @@ class AndroidTextToSignPage extends AndroidBasePage {
   }
 
   async selectLanguage(lang) {
+    await this.scrollToTop();
     await this.scrollToText(lang);
     await this.tapExactText(lang, 6000);
   }
 
   async translatePhrase(phrase) {
+    await this.scrollToTop();
     await this.scrollToText('PHRASE TO TRANSLATE');
     const input = await $('android.widget.EditText');
     await input.waitForDisplayed({ timeout: 8000 });

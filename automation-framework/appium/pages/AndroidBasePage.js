@@ -32,6 +32,36 @@ class AndroidBasePage {
     return this.byExactText(text);
   }
 
+  async scrollToTop() {
+    try {
+      const topUi = 'new UiScrollable(new UiSelector().scrollable(true)).scrollToBeginning(6)';
+      await $(`android=${topUi}`);
+    } catch {
+      // Ignore if screen is not scrollable or already at top
+    }
+  }
+
+  async findSwitchAtInstance(instanceIndex = 0) {
+    let el = await $(`android=new UiSelector().checkable(true).instance(${instanceIndex})`);
+    if (await el.isDisplayed().catch(() => false)) return el;
+    el = await $(`android=new UiSelector().className("android.widget.Switch").instance(${instanceIndex})`);
+    return el;
+  }
+
+  async findSwitchByLabel(label, fallbackInstance = 0) {
+    await this.scrollToText(label);
+    const xpaths = [
+      `(//android.widget.TextView[contains(@text,"${label}")]/following::*[@checkable="true"])[1]`,
+      `(//android.widget.TextView[contains(@text,"${label}")]/following::android.widget.Switch)[1]`,
+      `(//*[@checkable="true"])[${fallbackInstance + 1}]`
+    ];
+    for (const xp of xpaths) {
+      const el = await $(xp);
+      if (await el.isDisplayed().catch(() => false)) return el;
+    }
+    return this.findSwitchAtInstance(fallbackInstance);
+  }
+
   byDesc(desc) {
     return $(`~${desc}`);
   }

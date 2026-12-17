@@ -6,6 +6,8 @@ class AndroidSettingsPage extends AndroidBasePage {
   }
 
   async saveEmergencyContact(name, phone) {
+    await this.scrollToTop();
+    await this.scrollToText('SAVE EMERGENCY CONTACT');
     const fields = await $$('android.widget.EditText');
     if (fields.length >= 2) {
       await fields[0].clearValue();

@@ -95,7 +95,7 @@ jobs:
           arch: x86
           profile: Nexus 6
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim -camera-back emulated -camera-front emulated
           script: tr -d '\r' < automation-framework/scripts/ci_run_appium.sh > /tmp/ci_run_appium.sh && APPIUM_SMOKE=false RUN_MASTER_REPORT=false bash /tmp/ci_run_appium.sh
 
       - name: Verify Appium Test Inventory (300 Cases)

@@ -22,18 +22,31 @@ class AndroidSignToTextPage extends AndroidBasePage {
     await this.tapExactText(label, 6000);
   }
 
-  async _tryClickPickerItem(filename) {
-    const byText = await $(`android=new UiSelector().textContains("${filename}")`);
-    if (await byText.isDisplayed().catch(() => false)) {
-      await byText.click();
-      return true;
+  async _selectPickerFile(filename) {
+    let row = await this.byExactText(filename);
+    if (!(await row.isDisplayed().catch(() => false))) {
+      const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).setMaxSearchSwipes(40).scrollIntoView(new UiSelector().text("${filename}"))`);
+      await target.waitForDisplayed({ timeout: 6000 });
+      await driver.pause(350);
+      row = await this.byExactText(filename);
     }
-    const byDesc = await $(`android=new UiSelector().descriptionContains("${filename}")`);
-    if (await byDesc.isDisplayed().catch(() => false)) {
-      await byDesc.click();
-      return true;
+
+    // DocumentsUI exposes clipped rows behind the toolbar and navigation bar.
+    // Move the filename away from either edge before tapping its text.
+    const { width, height } = await driver.getWindowSize();
+    const { y } = await row.getLocation();
+    if (y > height * 0.85 || y < height * 0.13) {
+      await driver.execute('mobile: scrollGesture', {
+        left: Math.floor(width * 0.2), top: Math.floor(height * 0.25),
+        width: Math.floor(width * 0.6), height: Math.floor(height * 0.5),
+        direction: y > height * 0.85 ? 'down' : 'up', percent: 0.5, speed: 1000
+      });
+      // RecyclerView reuses row objects after scrolling.
+      await driver.pause(400);
+      row = await this.byExactText(filename);
+      await row.waitForDisplayed({ timeout: 5000 });
     }
-    return false;
+    await row.click();
   }
 
   async _switchToListViewIfAvailable() {
@@ -62,13 +75,7 @@ class AndroidSignToTextPage extends AndroidBasePage {
         await driver.pause(500);
         await this._switchToListViewIfAvailable();
       }
-      if (!(await this._tryClickPickerItem(filename))) {
-        const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).setMaxSearchSwipes(40).scrollIntoView(new UiSelector().text("${filename}"))`);
-        await target.waitForDisplayed({ timeout: 6000 });
-        // RecyclerView can rebind rows after a scroll. Resolve the exact name again.
-        await driver.pause(350);
-        await this.tapExactText(filename, 5000);
-      }
+      await this._selectPickerFile(filename);
       await driver.waitUntil(async () => (await driver.getCurrentPackage()) === 'com.example.signvisionai',
         { timeout: 6000, timeoutMsg: 'DocumentsUI did not return ' + filename });
       await this.waitForText('Start Camera', 10000);

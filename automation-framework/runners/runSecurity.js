@@ -394,12 +394,11 @@ async function runSecuritySuite() {
       return `X-Frame-Options: ${res.headers['x-frame-options']}`;
     });
 
-    // INTENTIONAL FAILURE #1 (Genuine header gap: Express sets helmet({ contentSecurityPolicy: false }))
     await runCheck('TC-SEC-025', 'Security Headers', 'Verify strict Content-Security-Policy (CSP) header is enforced on root app', 'Content-Security-Policy header present on GET /', async () => {
       const res = await api.get('/');
       assert.ok(
         Boolean(res.headers['content-security-policy']),
-        'Known Security Finding: backend/server.js sets helmet({ contentSecurityPolicy: false }), leaving CSP header absent'
+        'Missing Content-Security-Policy on GET /'
       );
       return `CSP enforced: ${res.headers['content-security-policy']}`;
     });

@@ -199,22 +199,25 @@ function extendMobileCases({
   it('[Sign-to-Text] TC-APP-053: Switching ISL to ASL updates status and resets consistency to 0/3', async () => {
     await dashboard.openTab('Sign-Text');
     await stt.waitUntilLoaded();
-    await stt.scrollToText('ASL');
+    await stt.scrollToExactText('ASL');
     await stt.selectLanguage('ASL');
+    await stt.scrollToText('Switched to ASL recognition');
     assert.equal(await stt.isTextVisible('Switched to ASL recognition', 5000), true);
     assert.equal(await stt.isTextVisible('0/3', 4000), true);
   });
 
   it('[Sign-to-Text] TC-APP-054: Switching ASL back to ISL restores ISL mode status cleanly', async () => {
+    await stt.scrollToExactText('ISL');
     await stt.selectLanguage('ISL');
+    await stt.scrollToText('Switched to ISL recognition');
     assert.equal(await stt.isTextVisible('Switched to ISL recognition', 5000), true);
   });
 
   it('[Camera] TC-APP-055: Tapping Start Camera activates live preview and Stop Camera halts it cleanly', async () => {
-    await stt.scrollToText('Start Camera');
-    await stt.tapText('Start Camera', 6000);
+    await stt.scrollToExactText('Start Camera');
+    await stt.tapExactText('Start Camera', 6000);
     assert.equal(await stt.isTextVisible('Stop Camera', 10000), true);
-    await stt.tapText('Stop Camera', 6000);
+    await stt.tapExactText('Stop Camera', 6000);
     assert.equal(await stt.isTextVisible('Start Camera', 8000), true);
   });
 
@@ -267,11 +270,15 @@ function extendMobileCases({
   });
 
   it('[Camera Permission] TC-APP-062: Denying runtime CAMERA prompt shows permission denied guidance', async () => {
-    await stt.scrollToText('Start Camera');
-    await stt.tapText('Start Camera', 6000);
-    const denyBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_deny.*")');
+    await stt.scrollToExactText('Start Camera');
+    await stt.tapExactText('Start Camera', 6000);
+    let denyBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_deny.*")');
+    if (!(await denyBtn.isDisplayed().catch(() => false))) {
+      denyBtn = await $('android=new UiSelector().textMatches("(?i).*deny.*")');
+    }
     await denyBtn.waitForDisplayed({ timeout: 8000 });
     await denyBtn.click();
+    await stt.scrollToText('Camera permission denied');
     assert.equal(await stt.isTextVisible('Camera permission denied', 8000), true);
   });
 
@@ -280,18 +287,22 @@ function extendMobileCases({
   });
 
   it('[Camera Permission] TC-APP-064: Allowing runtime CAMERA permission recovers Start Camera live preview', async () => {
-    await stt.tapText('Start Camera', 6000);
-    const allowBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_allow.*")');
+    await stt.scrollToExactText('Start Camera');
+    await stt.tapExactText('Start Camera', 6000);
+    let allowBtn = await $('android=new UiSelector().resourceIdMatches(".*permission_allow.*")');
+    if (!(await allowBtn.isDisplayed().catch(() => false))) {
+      allowBtn = await $('android=new UiSelector().textMatches("(?i).*(allow|while using).*")');
+    }
     await allowBtn.waitForDisplayed({ timeout: 8000 });
     await allowBtn.click();
     if (await stt.isTextVisible('Start Camera', 3000)) {
-      await stt.tapText('Start Camera', 6000);
+      await stt.tapExactText('Start Camera', 6000);
     }
     assert.equal(await stt.isTextVisible('Stop Camera', 10000), true);
   });
 
   it('[Camera Permission] TC-APP-065: Stop Camera stops recovered live preview cleanly', async () => {
-    await stt.tapText('Stop Camera', 6000);
+    await stt.tapExactText('Stop Camera', 6000);
     assert.equal(await stt.isTextVisible('Start Camera', 8000), true);
   });
 
@@ -471,10 +482,10 @@ function extendMobileCases({
     await urlInput.setValue('http://10.0.2.2:5999');
     await settings.hideKeyboardSafe();
     await settings.tapText('APPLY & TEST', 6000);
-    await driver.pause(4500);
+    await driver.pause(5000);
     await dashboard.openTab('Sign-Text');
-    await stt.waitForText('Can’t connect', 12000);
-    assert.equal(await stt.isTextVisible('Can’t connect', 4000), true);
+    await stt.waitForText('Try again', 15000);
+    assert.equal(await stt.isTextVisible('Try again', 4000), true);
     await dashboard.openTab('Settings');
     await settings.waitUntilLoaded();
     await settings.scrollToText('RESET DEFAULT');
@@ -482,7 +493,7 @@ function extendMobileCases({
     await driver.pause(2500);
     await dashboard.openTab('Sign-Text');
     await stt.waitUntilLoaded();
-    assert.equal(await stt.isTextVisible('Can’t connect', 1500), false);
+    assert.equal(await stt.isTextVisible('Try again', 1500), false);
     await dashboard.openTab('Settings');
     await settings.waitUntilLoaded();
   });

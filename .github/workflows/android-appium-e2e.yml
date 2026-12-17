@@ -36,7 +36,6 @@ jobs:
 
       - name: Start Isolated CI Backend & Inference Services
         env:
-          JWT_SECRET: ci-appium-ephemeral-secret-key-min-32ch
           SUPABASE_URL: ' '
           SUPABASE_SERVICE_ROLE_KEY: ' '
           SUPABASE_ANON_KEY: ' '
@@ -45,6 +44,7 @@ jobs:
           PYTHON_SERVICE_URL: http://127.0.0.1:8000
           PORT: 5000
         run: |
+          export JWT_SECRET="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
           rm -f /tmp/ci-db-appium.json
           npm ci || npm install
           pip install -r backend/requirements.txt

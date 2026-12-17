@@ -14,11 +14,22 @@ class AndroidBasePage {
     let el = await this.byExactText(text);
     const visible = await el.isDisplayed().catch(() => false);
     if (!visible) {
-      await this.scrollToText(text);
+      await this.scrollToExactText(text);
       el = await this.byExactText(text);
     }
     await el.waitForDisplayed({ timeout });
     await el.click();
+  }
+
+  async scrollToExactText(text) {
+    try {
+      const ui = `new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().text("${text}"))`;
+      const el = await $(`android=${ui}`);
+      if (await el.isDisplayed().catch(() => false)) return el;
+    } catch {
+      // Fallback to manual downward/upward sweep
+    }
+    return this.byExactText(text);
   }
 
   byDesc(desc) {

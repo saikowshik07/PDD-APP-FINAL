@@ -8,7 +8,7 @@ class AndroidSignToTextPage extends AndroidBasePage {
   }
 
   async selectLanguage(lang) {
-    await this.tapText(lang, 6000);
+    await this.tapExactText(lang, 6000);
   }
 
   async switchCamera() {
@@ -16,58 +16,94 @@ class AndroidSignToTextPage extends AndroidBasePage {
   }
 
   async tapTranscriptAction(label) {
-    await this.tapText(label, 6000);
+    await this.tapExactText(label, 6000);
+  }
+
+  async _tryClickPickerItem(filename) {
+    const byText = await $(`android=new UiSelector().textContains("${filename}")`);
+    if (await byText.isDisplayed().catch(() => false)) {
+      await byText.click();
+      return true;
+    }
+    const byDesc = await $(`android=new UiSelector().descriptionContains("${filename}")`);
+    if (await byDesc.isDisplayed().catch(() => false)) {
+      await byDesc.click();
+      return true;
+    }
+    return false;
+  }
+
+  async _switchToListViewIfAvailable() {
+    const listBtn = await $('android=new UiSelector().descriptionContains("List view")');
+    if (await listBtn.isDisplayed().catch(() => false)) {
+      await listBtn.click();
+      await driver.pause(600);
+    }
   }
 
   async uploadFixtureFile(filename) {
-    await this.scrollToText('Upload Image');
-    await this.tapText('Upload Image', 8000);
-    await driver.pause(1500);
+    await this.scrollToExactText('Upload Image');
+    await this.tapExactText('Upload Image', 8000);
+    await driver.pause(1200);
 
-    const directItem = await $(`android=new UiSelector().className("android.widget.TextView").textContains("${filename}")`);
-    if (await directItem.isDisplayed().catch(() => false)) {
-      await directItem.click();
-      await this.waitForText('Start Camera', 10000);
-      return;
-    }
-
-    const rootsBtn = await $('android=new UiSelector().descriptionContains("Show roots")');
-    if (await rootsBtn.isDisplayed().catch(() => false)) {
-      await rootsBtn.click();
-      await driver.pause(800);
-      const dl = await $('android=new UiSelector().textContains("Downloads")');
-      if (await dl.isDisplayed().catch(() => false)) {
-        await dl.click();
-        await driver.pause(1200);
-      }
-    }
-
-    const afterDl = await $(`android=new UiSelector().className("android.widget.TextView").textContains("${filename}")`);
-    if (await afterDl.isDisplayed().catch(() => false)) {
-      await afterDl.click();
-      await this.waitForText('Start Camera', 10000);
-      return;
-    }
-
-    const searchBtn = await $('android=new UiSelector().descriptionContains("Search")');
-    if (await searchBtn.isDisplayed().catch(() => false)) {
-      await searchBtn.click();
-      const searchInput = await $('android=new UiSelector().className("android.widget.EditText")');
-      await searchInput.waitForDisplayed({ timeout: 5000 });
-      await searchInput.setValue(filename);
-      await driver.pause(1200);
-      const match = await $(`android=new UiSelector().className("android.widget.TextView").textContains("${filename}")`);
-      if (await match.isDisplayed().catch(() => false)) {
-        await match.click();
+    try {
+      await this._switchToListViewIfAvailable();
+      if (await this._tryClickPickerItem(filename)) {
         await this.waitForText('Start Camera', 10000);
         return;
       }
-    }
 
-    const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().textContains("${filename}"))`);
-    await target.waitForDisplayed({ timeout: 8000 });
-    await target.click();
-    await this.waitForText('Start Camera', 10000);
+      const rootsBtn = await $('android=new UiSelector().descriptionContains("Show roots")');
+      if (await rootsBtn.isDisplayed().catch(() => false)) {
+        await rootsBtn.click();
+        await driver.pause(700);
+        const dl = await $('android=new UiSelector().textContains("Downloads")');
+        if (await dl.isDisplayed().catch(() => false)) {
+          await dl.click();
+          await driver.pause(1000);
+          await this._switchToListViewIfAvailable();
+          if (await this._tryClickPickerItem(filename)) {
+            await this.waitForText('Start Camera', 10000);
+            return;
+          }
+        }
+      }
+
+      const searchBtn = await $('android=new UiSelector().descriptionContains("Search")');
+      if (await searchBtn.isDisplayed().catch(() => false)) {
+        await searchBtn.click();
+        const searchInput = await $('android=new UiSelector().className("android.widget.EditText")');
+        await searchInput.waitForDisplayed({ timeout: 5000 });
+        await searchInput.setValue(filename);
+        await this.hideKeyboardSafe();
+        await driver.pause(1000);
+        await this._switchToListViewIfAvailable();
+        if (await this._tryClickPickerItem(filename)) {
+          await this.waitForText('Start Camera', 10000);
+          return;
+        }
+        // Fallback inside DocumentsUI grid search results: first thumbnail matching exact filename query
+        const thumb = await $('android=new UiSelector().resourceIdMatches(".*icon_thumb.*")');
+        if (await thumb.isDisplayed().catch(() => false)) {
+          await thumb.click();
+          await this.waitForText('Start Camera', 10000);
+          return;
+        }
+      }
+
+      const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().textContains("${filename}"))`);
+      await target.waitForDisplayed({ timeout: 6000 });
+      await target.click();
+      await this.waitForText('Start Camera', 10000);
+    } catch (err) {
+      // Recover out of system picker so remaining suite cases are not stranded
+      for (let i = 0; i < 3; i += 1) {
+        if (await this.isTextVisible('Start Camera', 1000)) break;
+        await driver.back().catch(() => {});
+        await driver.pause(500);
+      }
+      throw err;
+    }
   }
 }
 

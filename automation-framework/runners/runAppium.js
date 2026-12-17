@@ -93,6 +93,8 @@ async function runAppiumSuite() {
           ? { 'appium:platformVersion': process.env.ANDROID_PLATFORM_VERSION }
           : {}),
         'appium:automationName': 'UiAutomator2',
+        // Use Android's XPath 1 engine for following:: selectors (XPath 2 throws ListItr casts).
+        'appium:settings[enforceXPath1]': true,
         'appium:app': APK_PATH,
         'appium:appPackage': 'com.example.signvisionai',
         'appium:appActivity': 'com.example.signvisionai.MainActivity',

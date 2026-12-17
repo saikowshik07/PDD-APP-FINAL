@@ -121,7 +121,13 @@ if (process.env.RENDER_EXTERNAL_URL && !allowedOrigins.includes(process.env.REND
 
 app.set('trust proxy', 1);
 app.use(helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+        directives: {
+            imgSrc: ["'self'", 'data:', 'blob:'],
+            mediaSrc: ["'self'", 'blob:'],
+            upgradeInsecureRequests: process.env.NODE_ENV === 'production' ? [] : null
+        }
+    },
     crossOriginEmbedderPolicy: false
 }));
 app.use(cors((req, cb) => {
@@ -144,9 +150,21 @@ app.use(cors((req, cb) => {
 }));
 app.use(express.json({ limit: '5mb' }));
 
+app.use((err, req, res, next) => {
+    if (err.type === 'entity.parse.failed') {
+        return res.status(400).json({ error: 'Malformed JSON body' });
+    }
+    next(err);
+});
+
 // Rate limiter — 120 req/min per IP (higher allowance for real-time /api/predict)
 const rlStore = new Map();
 app.use((req, res, next) => {
+    // The dedicated CI load runner simulates many clients from one loopback address.
+    if (process.env.NODE_ENV === 'test' && process.env.CI_LOAD_TEST === 'true' &&
+        ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(req.socket.remoteAddress)) {
+        return next();
+    }
     const ip = req.ip || req.socket.remoteAddress;
     const now = Date.now();
     const win = 60000;
@@ -889,7 +907,10 @@ app.get('/api/translations/history', authenticate, async (req, res) => {
 });
 
 app.post('/api/learning/progress', authenticate, async (req, res) => {
-    const { category, lesson_name, xp_earned, accuracy_score } = req.body;
+    const { category, lesson_name, xp_earned, accuracy_score } = req.body || {};
+    if (![category, lesson_name].every(value => typeof value === 'string' && value.trim())) {
+        return res.status(400).json({ error: 'Category and lesson name are required' });
+    }
     const xp = xp_earned || 10;
     const progress = { user_id: req.user.id, category, lesson_name, xp_earned: xp, accuracy_score: accuracy_score || 80.0 };
     try {

@@ -27,7 +27,7 @@ jobs:
           npm ci || npm install
           cd frontend && (npm ci || npm install) && npm run build && cd ..
           pip install -r backend/requirements.txt
-          cd automation-framework && (npm ci || npm install)
+          cd automation-framework && npm install --no-audit --no-fund
 
       - name: Start SignVision Python Inference & Express API
         env:
@@ -176,7 +176,7 @@ jobs:
           profile: Nexus 6
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -no-audio -no-boot-anim
-          script: RUN_MASTER_REPORT=true tr -d '\r' < automation-framework/scripts/ci_run_appium.sh > /tmp/ci_run_appium.sh && RUN_MASTER_REPORT=true bash /tmp/ci_run_appium.sh
+          script: tr -d '\r' < automation-framework/scripts/ci_run_appium.sh > /tmp/ci_run_appium.sh && RUN_MASTER_REPORT=true bash /tmp/ci_run_appium.sh
 
       - name: Upload All 4 Excel Reports, HTML Reports, Logs & Failure Screenshots
         if: always()

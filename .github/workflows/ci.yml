@@ -108,10 +108,11 @@ jobs:
           pip install -r backend/requirements.txt
 
       - name: Run backend auth & profile unit tests with coverage
-        run: node --experimental-test-coverage --test backend/test/auth.test.js
+        run: |
+          export JWT_SECRET="${JWT_SECRET:-$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')}"
+          node --experimental-test-coverage --test backend/test/auth.test.js
         env:
           NODE_ENV: test
-          JWT_SECRET: ci-test-secret-min-32-characters-long
           TEST_MODE: 'true'
 
       - name: Verify live Express + Python ISL/ASL model integration

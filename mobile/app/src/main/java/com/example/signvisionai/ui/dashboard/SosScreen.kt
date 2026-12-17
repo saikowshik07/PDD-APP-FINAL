@@ -132,8 +132,13 @@ fun SosScreen(
                 val remote = api.getContacts()
                 remote.forEach { c ->
                     val normalizedRemote = SosHelper.normalizeE164Phone(c.phone)
-                    if (combined.none { SosHelper.normalizeE164Phone(it.phone) == normalizedRemote && normalizedRemote != null }) {
+                    val index = combined.indexOfFirst {
+                        normalizedRemote != null && SosHelper.normalizeE164Phone(it.phone) == normalizedRemote
+                    }
+                    if (index < 0) {
                         combined.add(c)
+                    } else if (combined[index].id == "local_settings") {
+                        combined[index] = c.copy(priority = true)
                     }
                 }
                 val primary = SosHelper.selectPrimaryEmergencyContact(combined)
@@ -610,17 +615,23 @@ fun SosScreen(
                             contact.id?.let { cid ->
                                 scope.launch {
                                     try {
-                                        val api = ApiClient.getApiService(sessionManager)
-                                        api.deleteContact(cid)
+                                        if (cid != "local_settings") {
+                                            ApiClient.getApiService(sessionManager).deleteContact(cid)
+                                        }
+                                        if (SosHelper.normalizeE164Phone(contact.phone) ==
+                                            SosHelper.normalizeE164Phone(sessionManager.emergencyContactPhone)) {
+                                            sessionManager.emergencyContactName = null
+                                            sessionManager.emergencyContactPhone = null
+                                        }
+                                        loadContacts()
                                     } catch (e: Exception) {
-                                        // local fallback
+                                        Toast.makeText(context, "Could not delete contact", Toast.LENGTH_SHORT).show()
                                     }
-                                    loadContacts()
                                 }
                             }
                         }
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = TextMuted, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Delete, contentDescription = "Delete ${contact.name}", tint = TextMuted, modifier = Modifier.size(20.dp))
                     }
                 }
             }

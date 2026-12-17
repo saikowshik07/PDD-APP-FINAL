@@ -2,7 +2,8 @@ const AndroidBasePage = require('./AndroidBasePage');
 
 class AndroidSignToTextPage extends AndroidBasePage {
   async waitUntilLoaded() {
-    await this.waitForText('Start Camera', 10000);
+    await this.scrollToTop();
+    await $('android=new UiSelector().textMatches("(Start|Stop) Camera")').waitForDisplayed({ timeout: 10000 });
     await this.scrollToText('TRANSCRIPT');
     await this.waitForText('TRANSCRIPT', 10000);
   }
@@ -12,7 +13,9 @@ class AndroidSignToTextPage extends AndroidBasePage {
   }
 
   async switchCamera() {
+    await this.scrollToTop();
     await this.tapDesc('Switch camera', 6000);
+    await this.scrollToText('Camera');
   }
 
   async tapTranscriptAction(label) {
@@ -48,68 +51,20 @@ class AndroidSignToTextPage extends AndroidBasePage {
 
     try {
       await this._switchToListViewIfAvailable();
-      if (await this._tryClickPickerItem(filename)) {
-        await this.waitForText('Start Camera', 10000);
-        return;
-      }
-
-      const rootsBtn = await $('android=new UiSelector().descriptionContains("Show roots")');
-      if (await rootsBtn.isDisplayed().catch(() => false)) {
-        await rootsBtn.click();
-        await driver.pause(700);
-        const dl = await $('android=new UiSelector().textContains("Downloads")');
-        if (await dl.isDisplayed().catch(() => false)) {
-          await dl.click();
-          await driver.pause(1000);
-          await this._switchToListViewIfAvailable();
-          if (await this._tryClickPickerItem(filename)) {
-            await this.waitForText('Start Camera', 10000);
-            return;
-          }
-          try {
-            const dlScroll = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().textContains("${filename}"))`);
-            if (await dlScroll.isDisplayed().catch(() => false)) {
-              await dlScroll.click();
-              await this.waitForText('Start Camera', 10000);
-              return;
-            }
-          } catch {
-            // Fall through to search bar if scrollIntoView misses
-          }
-        }
-      }
-
-      const searchBtn = await $('android=new UiSelector().descriptionContains("Search")');
-      if (await searchBtn.isDisplayed().catch(() => false)) {
-        await searchBtn.click();
-        await driver.pause(600);
-        let searchInput = await $('android=new UiSelector().resourceIdMatches(".*search_src_text.*")');
-        if (!(await searchInput.isDisplayed().catch(() => false))) {
-          searchInput = await $('android=new UiSelector().className("android.widget.AutoCompleteTextView")');
-        }
-        if (!(await searchInput.isDisplayed().catch(() => false))) {
-          searchInput = await $('android=new UiSelector().className("android.widget.EditText")');
-        }
-        await searchInput.waitForDisplayed({ timeout: 5000 });
-        await searchInput.setValue(filename);
-        await this.hideKeyboardSafe();
-        await driver.pause(1000);
+      // DocumentsUI remembers the last directory. Always select by filename,
+      // never by the first thumbnail or by a suggested search result.
+      const roots = await $('android=new UiSelector().descriptionContains("Show roots")');
+      if (await roots.isDisplayed().catch(() => false)) {
+        await roots.click();
+        await this.tapExactText('Downloads', 6000);
+        await driver.pause(500);
         await this._switchToListViewIfAvailable();
-        if (await this._tryClickPickerItem(filename)) {
-          await this.waitForText('Start Camera', 10000);
-          return;
-        }
-        const thumb = await $('android=new UiSelector().resourceIdMatches(".*icon_thumb.*")');
-        if (await thumb.isDisplayed().catch(() => false)) {
-          await thumb.click();
-          await this.waitForText('Start Camera', 10000);
-          return;
-        }
       }
-
-      const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).scrollIntoView(new UiSelector().textContains("${filename}"))`);
-      await target.waitForDisplayed({ timeout: 6000 });
-      await target.click();
+      if (!(await this._tryClickPickerItem(filename))) {
+        const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).setMaxSearchSwipes(40).scrollIntoView(new UiSelector().text("${filename}"))`);
+        await target.waitForDisplayed({ timeout: 6000 });
+        await target.click();
+      }
       await this.waitForText('Start Camera', 10000);
     } catch (err) {
       // Recover out of system picker so remaining suite cases are not stranded

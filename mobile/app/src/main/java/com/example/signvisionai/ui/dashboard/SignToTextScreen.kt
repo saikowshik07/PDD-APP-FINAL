@@ -950,7 +950,7 @@ private fun encodeUriToJpegBase64(context: android.content.Context, uri: Uri): S
         val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
             BitmapFactory.decodeStream(stream)
         } ?: return null
-        encodeBitmapScaled(bitmap)
+        encodeBitmapScaled(bitmap, quality = 80)
     } catch (_: Exception) {
         null
     }
@@ -984,7 +984,7 @@ private fun encodeImageProxyToJpegBase64(imageProxy: ImageProxy): String? {
     }
 }
 
-private fun encodeBitmapScaled(bitmap: Bitmap, maxDim: Int = 320): String {
+private fun encodeBitmapScaled(bitmap: Bitmap, maxDim: Int = 320, quality: Int = 75): String {
     val scale = minOf(maxDim.toFloat() / bitmap.width, maxDim.toFloat() / bitmap.height, 1f)
     val scaled = if (scale < 1f) {
         Bitmap.createScaledBitmap(
@@ -997,6 +997,6 @@ private fun encodeBitmapScaled(bitmap: Bitmap, maxDim: Int = 320): String {
         bitmap
     }
     val out = ByteArrayOutputStream()
-    scaled.compress(Bitmap.CompressFormat.JPEG, 75, out)
+    scaled.compress(Bitmap.CompressFormat.JPEG, quality, out)
     return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }

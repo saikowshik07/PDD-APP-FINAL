@@ -489,9 +489,7 @@ function extendMobileCases({
     await sos.saveDialogContact('Temp Mobile QA', '+919777666555');
     await sos.scrollToText('Temp Mobile QA');
     assert.equal(await sos.isTextVisible('Temp Mobile QA', 6000), true);
-    const deleteBtns = await $$('~Delete');
-    assert.equal(deleteBtns.length > 0, true);
-    await deleteBtns[deleteBtns.length - 1].click();
+    await sos.deleteContact('Temp Mobile QA');
     await driver.pause(1500);
     assert.equal(await sos.isTextVisible('Temp Mobile QA', 2500), false);
   });

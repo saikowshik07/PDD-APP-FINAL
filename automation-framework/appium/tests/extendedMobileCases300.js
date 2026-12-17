@@ -257,6 +257,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   });
 
   it('[Camera] TC-APP-195: Stop Camera stops active stream back to Start Camera', async () => {
+    await stt.scrollToText('Camera');
     if (await stt.isTextVisible('Stop Camera', 2000)) {
       await stt.tapExactText('Stop Camera', 6000);
     }
@@ -532,7 +533,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
       await sos.openAddContactDialog();
       await sos.saveDialogContact(cName, cPhone);
       assert.equal(await sos.isTextVisible('country code', 5000), true);
-      await sos.tapText('CANCEL', 5000);
+      await sos.tapExactText('CANCEL', 5000);
     });
   }
 
@@ -542,7 +543,8 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
     await fields[0].setValue('Cancelled QA');
     await fields[1].setValue('+919999888877');
     await sos.hideKeyboardSafe();
-    await sos.tapText('CANCEL', 5000);
+    await sos.tapExactText('CANCEL', 5000);
+    await sos.byExactText('Add Emergency Contact').waitForDisplayed({ reverse: true, timeout: 5000 });
     assert.equal(await sos.isTextVisible('Cancelled QA', 1500), false);
   });
 
@@ -631,10 +633,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
         await dashboard.openTab('Emergency');
         await sos.waitUntilLoaded();
       }
-      await sos.scrollToText(cName);
-      const delBtns = await $$('~Delete');
-      assert.equal(delBtns.length > 0, true);
-      await delBtns[delBtns.length - 1].click();
+      await sos.deleteContact(cName);
       await driver.pause(1200);
       assert.equal(await sos.isTextVisible(cName, 2000), false);
     });
@@ -674,6 +673,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
   ];
   for (const [id, sName, sPhone, desc] of badSettingInputs) {
     it(`[Settings] ${id}: Reject invalid Settings contact (${desc})`, async () => {
+      await settings.scrollToTop();
       await settings.scrollToText('SAVE EMERGENCY CONTACT');
       const fields = await $$('android.widget.EditText');
       await fields[0].clearValue();
@@ -682,7 +682,7 @@ function extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass
       await fields[1].setValue(sPhone);
       await settings.hideKeyboardSafe();
       await settings.tapText('SAVE EMERGENCY CONTACT', 6000);
-      assert.equal(await settings.isTextVisible('country code', 5000) || await settings.isTextVisible('name', 5000), true);
+      assert.equal(await settings.isTextVisible(sName ? 'Enter a valid number' : 'Enter a contact name', 5000), true);
     });
   }
 

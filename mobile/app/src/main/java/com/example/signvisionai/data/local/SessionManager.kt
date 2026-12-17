@@ -110,13 +110,16 @@ class SessionManager(context: Context) {
         get() = prefs.getBoolean(KEY_VOICE_ASSISTANT, false)
         set(value) = prefs.edit().putBoolean(KEY_VOICE_ASSISTANT, value).apply()
 
+    // Keep local SOS recipients private to the signed-in account across logouts.
+    private fun accountKey(key: String) = "$key:${userEmail?.trim()?.lowercase()}"
+
     var emergencyContactName: String?
-        get() = prefs.getString(KEY_EMERGENCY_NAME, null)
-        set(value) = prefs.edit().putString(KEY_EMERGENCY_NAME, value?.trim()).apply()
+        get() = prefs.getString(accountKey(KEY_EMERGENCY_NAME), null)
+        set(value) = prefs.edit().putString(accountKey(KEY_EMERGENCY_NAME), value?.trim()).apply()
 
     var emergencyContactPhone: String?
-        get() = prefs.getString(KEY_EMERGENCY_PHONE, null)
-        set(value) = prefs.edit().putString(KEY_EMERGENCY_PHONE, value?.trim()).apply()
+        get() = prefs.getString(accountKey(KEY_EMERGENCY_PHONE), null)
+        set(value) = prefs.edit().putString(accountKey(KEY_EMERGENCY_PHONE), value?.trim()).apply()
 
     var sosIncludeLocation: Boolean
         get() = prefs.getBoolean(KEY_SOS_INCLUDE_LOCATION, false)

@@ -118,6 +118,7 @@ function extendMobileCases({
       });
       await dashboard.waitUntilHomeLoaded();
       try {
+        await dashboard.scrollToText(homeRole);
         assert.equal(await dashboard.isTextVisible(homeRole, 5000), true);
       } finally {
         await dashboard.logout();
@@ -132,6 +133,7 @@ function extendMobileCases({
       password: qaPass,
       userTypeLabel: 'General Public'
     });
+    await auth.scrollToTop();
     assert.equal(await auth.isTextVisible('Create Account', 6000), true);
     assert.equal(await dashboard.isTextVisible('RECENT TRANSLATIONS', 1500), false);
   });

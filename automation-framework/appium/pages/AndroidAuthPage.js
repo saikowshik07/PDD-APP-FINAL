@@ -7,16 +7,20 @@ class AndroidAuthPage extends AndroidBasePage {
   }
 
   async switchToCreateAccount() {
-    if (await this.isTextVisible('Create Account', 1200)) return;
     await this.hideKeyboardSafe();
+    await this.scrollToTop();
+    if (await this.isTextVisible('Create Account', 1200)) return;
     await this.tapText("Don't have an account", 8000);
+    await this.scrollToTop();
     await this.waitForText('Create Account', 8000);
   }
 
   async switchToLogin() {
-    if (await this.isTextVisible('Welcome Back', 1200)) return;
     await this.hideKeyboardSafe();
+    await this.scrollToTop();
+    if (await this.isTextVisible('Welcome Back', 1200)) return;
     await this.tapText('Already have an account', 8000);
+    await this.scrollToTop();
     await this.waitForText('Welcome Back', 8000);
   }
 

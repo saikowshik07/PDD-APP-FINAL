@@ -44,8 +44,9 @@ jobs:
           cd automation-framework && npm install --no-audit --no-fund
 
       - name: Verify Local Vite Preview Server Fallback
+        working-directory: frontend
         run: |
-          npx --prefix frontend vite preview --port 5173 --host 127.0.0.1 > /tmp/vite_preview.log 2>&1 &
+          npx vite preview --port 5173 --host 127.0.0.1 > /tmp/vite_preview.log 2>&1 &
           VPID=$!
           for i in $(seq 1 15); do
             if curl -sf http://127.0.0.1:5173/ >/dev/null; then
@@ -112,10 +113,14 @@ jobs:
         working-directory: automation-framework
         run: npm run verify:inventory -- --suite=selenium --strict
 
-      - name: Build GitHub Pages Frontend & Bundle HTML/Security Reports
+      - name: Build GitHub Pages Frontend
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        working-directory: frontend
+        run: npx vite build --base="/${{ github.event.repository.name }}/"
+
+      - name: Bundle HTML & Security Reports into Frontend Dist for Pages
         if: ${{ !cancelled() && github.event_name != 'pull_request' }}
         run: |
-          npx --prefix frontend vite build --base="/${{ github.event.repository.name }}/"
           mkdir -p frontend/dist/reports/latest "frontend/dist/reports/history/build-${{ github.run_number }}"
           if [ -f automation-framework/reports/Selenium_Report.html ]; then
             cp automation-framework/reports/Selenium_Report.html frontend/dist/reports/latest/execution-report.html

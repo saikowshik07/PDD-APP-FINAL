@@ -1,6 +1,6 @@
 const ExcelJS = require('exceljs');
 const path = require('path');
-const { ensureDirs, REPORTS_DIR } = require('../utils/resultStore');
+const { ensureDirs, REPORTS_DIR, resolveCommitSha } = require('../utils/resultStore');
 
 const COLORS = {
   navyHeader: '151D2F',
@@ -116,7 +116,7 @@ function addSummarySheet(workbook, title, suiteEntries) {
 
   sheet.mergeCells('A2:F2');
   const subCell = sheet.getCell('A2');
-  subCell.value = `SignVision AI Vi v3 QA Report | Generated: ${new Date().toISOString()}`;
+  subCell.value = `SignVision AI Vi v3 QA Report | Commit: ${resolveCommitSha()} | Generated: ${new Date().toISOString()}`;
   subCell.font = { name: 'Segoe UI', size: 10, italic: true, color: { argb: '334155' } };
   sheet.getRow(2).height = 20;
 
@@ -200,7 +200,7 @@ async function writeMasterWorkbook(suiteEntries) {
     addResultSheet(workbook, sheetTab || label, results);
     allRows.push(...results);
   });
-  addResultSheet(workbook, 'All Consolidated (90)', allRows);
+  addResultSheet(workbook, `All Consolidated (${allRows.length})`, allRows);
 
   const outPath = path.join(REPORTS_DIR, 'Master_Report.xlsx');
   await workbook.xlsx.writeFile(outPath);

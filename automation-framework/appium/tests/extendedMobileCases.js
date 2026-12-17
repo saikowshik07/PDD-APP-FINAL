@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const { execFileSync } = require('node:child_process');
 const path = require('path');
+const { extendMobileCases300 } = require('./extendedMobileCases300');
 
 function resolveAdb() {
   if (process.env.ANDROID_HOME) {
@@ -536,6 +537,8 @@ function extendMobileCases({
     const swAfter = await $('(//android.widget.TextView[contains(@text,"High Contrast Mode")]/following::android.widget.Switch)[1]');
     assert.equal(await swAfter.getAttribute('checked'), 'true');
   });
+
+  extendMobileCases300({ auth, dashboard, stt, tts, sos, settings, qaPass });
 }
 
 module.exports = { extendMobileCases };

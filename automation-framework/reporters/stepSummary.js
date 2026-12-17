@@ -1,4 +1,5 @@
 const fs = require('fs');
+const { resolveCommitSha } = require('../utils/resultStore');
 
 function writeGithubStepSummary(markdown) {
   const summaryFile = process.env.GITHUB_STEP_SUMMARY;
@@ -11,6 +12,7 @@ function writeGithubStepSummary(markdown) {
 }
 
 function formatStandardSuiteSummary({ title, results, durationMs, extraSections = [] }) {
+  const commitSha = resolveCommitSha();
   const total = results.length;
   const passed = results.filter((r) => r.status === 'Passed').length;
   const skipped = results.filter((r) => r.status === 'Skipped').length;
@@ -19,6 +21,8 @@ function formatStandardSuiteSummary({ title, results, durationMs, extraSections 
 
   const lines = [
     `## ${title}`,
+    '',
+    `**Commit SHA:** \`${commitSha}\``,
     '',
     '| Executed | Passed | Failed | Skipped | Measured Duration (ms) |',
     '|---:|---:|---:|---:|---:|',

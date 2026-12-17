@@ -1,0 +1,184 @@
+name: SignVision AI — Web E2E, Security & Pages
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
+
+jobs:
+  web-e2e-and-security:
+    name: Web Security & Selenium E2E (300 Cases)
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies & Build Frontend
+        run: |
+          npm ci || npm install
+          cd frontend && (npm ci || npm install) && npm run build && cd ..
+          pip install -r backend/requirements.txt
+          cd automation-framework && npm install --no-audit --no-fund
+
+      - name: Verify Local Vite Preview Server Fallback
+        run: |
+          npx --prefix frontend vite preview --port 5173 --host 127.0.0.1 > /tmp/vite_preview.log 2>&1 &
+          VPID=$!
+          for i in $(seq 1 15); do
+            if curl -sf http://127.0.0.1:5173/ >/dev/null; then
+              echo "Vite preview server reachable at http://127.0.0.1:5173"
+              break
+            fi
+            if [ "$i" -eq 15 ]; then
+              cat /tmp/vite_preview.log || true
+              kill "$VPID" 2>/dev/null || true
+              exit 1
+            fi
+            sleep 1
+          done
+          kill "$VPID" 2>/dev/null || true
+
+      - name: Run Web Frontend SAST & Dependency Security Audit (Zero-Critical Gate)
+        working-directory: automation-framework
+        run: node scripts/generateWebSecuritySuite.js
+
+      - name: Start Isolated CI Backend & Inference Services
+        env:
+          SUPABASE_URL: ' '
+          SUPABASE_SERVICE_ROLE_KEY: ' '
+          SUPABASE_ANON_KEY: ' '
+          DB_FILE: /tmp/ci-db-selenium.json
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PYTHON_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+        run: |
+          export JWT_SECRET="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
+          rm -f /tmp/ci-db-selenium.json
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_selenium.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_selenium.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          node backend/server.js > /tmp/express_selenium.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              cat /tmp/express_selenium.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Run Selenium Headless Chrome Suite (300 Cases)
+        working-directory: automation-framework
+        timeout-minutes: 25
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          SELENIUM_BROWSER: chrome
+        run: npm run test:selenium
+
+      - name: Verify Selenium Test Inventory (300 Cases)
+        if: ${{ !cancelled() }}
+        working-directory: automation-framework
+        run: npm run verify:inventory -- --suite=selenium --strict
+
+      - name: Build GitHub Pages Frontend & Bundle HTML/Security Reports
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        run: |
+          npx --prefix frontend vite build --base="/${{ github.event.repository.name }}/"
+          mkdir -p frontend/dist/reports/latest "frontend/dist/reports/history/build-${{ github.run_number }}"
+          if [ -f automation-framework/reports/Selenium_Report.html ]; then
+            cp automation-framework/reports/Selenium_Report.html frontend/dist/reports/latest/execution-report.html
+            cp automation-framework/reports/Selenium_Report.html "frontend/dist/reports/history/build-${{ github.run_number }}/execution-report.html"
+            cp automation-framework/reports/Selenium_Report.html frontend/dist/reports/latest/index.html
+          fi
+          cp automation-framework/reports/web-security-review.md frontend/dist/reports/latest/web-security-review.md 2>/dev/null || true
+          cp automation-framework/reports/web-executive-summary.md frontend/dist/reports/latest/web-executive-summary.md 2>/dev/null || true
+
+      - name: Collect Backend Diagnostics
+        if: always()
+        run: |
+          mkdir -p automation-framework/reports/logs
+          cp /tmp/ai_selenium.log automation-framework/reports/logs/ai_selenium.log 2>/dev/null || true
+          cp /tmp/express_selenium.log automation-framework/reports/logs/express_selenium.log 2>/dev/null || true
+
+      - name: Upload Web E2E & Security Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: web-e2e-and-security-reports
+          path: |
+            automation-framework/reports/Selenium_Report.xlsx
+            automation-framework/reports/Selenium_Report.html
+            automation-framework/reports/web-security-findings.xlsx
+            automation-framework/reports/web-security-review.md
+            automation-framework/reports/web-executive-summary.md
+            automation-framework/reports/screenshots/
+            automation-framework/reports/data/selenium.json
+            automation-framework/reports/data/web-security-audit.json
+            automation-framework/reports/logs/
+
+      - name: Upload GitHub Pages Artifact
+        if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: frontend/dist
+
+  deploy-pages:
+    name: Deploy Frontend & Reports to GitHub Pages
+    needs: web-e2e-and-security
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+      - name: Publish Report Links to Job Summary
+        if: always()
+        run: |
+          PAGE_URL="${{ steps.deployment.outputs.page_url }}"
+          if [ -n "$PAGE_URL" ]; then
+            BASE="${PAGE_URL%/}"
+            {
+              echo "## GitHub Pages Report Links"
+              echo ""
+              echo "- **Live Web App:** ${BASE}/"
+              echo "- **Latest HTML Execution Report:** ${BASE}/reports/latest/execution-report.html"
+              echo "- **Build #${{ github.run_number }} Historical Report:** ${BASE}/reports/history/build-${{ github.run_number }}/execution-report.html"
+              echo "- **Web Security Review (Markdown):** ${BASE}/reports/latest/web-security-review.md"
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi

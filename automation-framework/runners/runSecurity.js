@@ -9,16 +9,27 @@ const { createRecord, saveSuiteResults, DATA_DIR, ensureDirs } = require('../uti
 const { writeSuiteWorkbook } = require('../reporters/excelReporter');
 const { writeHtmlReport } = require('../reporters/htmlReporter');
 const { writeGithubStepSummary, formatStandardSuiteSummary } = require('../reporters/stepSummary');
+const { extendSecurityChecks } = require('./extendedSecurityChecks');
 
 const BASE_URL = (process.env.SIGNVISION_BASE_URL || 'http://127.0.0.1:5000').replace(/\/+$/, '');
+const EXTRA_URLS = (process.env.SIGNVISION_EXTRA_BASE_URLS || '')
+  .split(',')
+  .map((u) => u.trim().replace(/\/+$/, ''))
+  .filter(Boolean);
 const REPO_ROOT = path.resolve(__dirname, '../..');
 
-const api = axios.create({
-  baseURL: BASE_URL,
-  timeout: 10000,
-  validateStatus: () => true,
-  proxy: false
-});
+function makeApiClient(url) {
+  return axios.create({
+    baseURL: url,
+    timeout: 10000,
+    validateStatus: () => true,
+    proxy: false,
+    headers: { Connection: 'close' }
+  });
+}
+
+const api = makeApiClient(BASE_URL);
+const apiPool = [api, ...EXTRA_URLS.map(makeApiClient)];
 
 function loadEnvMap() {
   const envPath = path.join(REPO_ROOT, '.env');
@@ -708,6 +719,16 @@ async function runSecuritySuite() {
       assert.equal(res.status, 413);
       return 'Oversized JSON body (>5MB) rejected cleanly with HTTP 413';
     });
+
+    await extendSecurityChecks({
+      apiPool,
+      REPO_ROOT,
+      validToken,
+      validTokenB,
+      createdContactId,
+      signHs256,
+      runCheck
+    });
   } finally {
     if (validToken && createdContactId) {
       await api.delete(`/api/contacts/${createdContactId}`, {
@@ -719,6 +740,7 @@ async function runSecuritySuite() {
     await cleanupTestUser(envMap, secEmailReg);
   }
 
+  const requireGitleaks = process.env.REQUIRE_GITLEAKS === 'true';
   if (process.env.GITLEAKS_REPORT_PATH && fs.existsSync(process.env.GITLEAKS_REPORT_PATH)) {
     try {
       const glRaw = JSON.parse(fs.readFileSync(process.env.GITLEAKS_REPORT_PATH, 'utf8') || '[]');
@@ -728,10 +750,14 @@ async function runSecuritySuite() {
         findings: Array.isArray(glRaw) ? glRaw.map((f) => ({ ruleId: f.RuleID, file: f.File, line: f.StartLine })) : []
       };
     } catch (e) {
-      scannerFindings.scanners.gitleaks = { executed: true, error: e.message, leaksCount: 0, findings: [] };
+      scannerFindings.scanners.gitleaks = { executed: false, error: e.message, leaksCount: 0, findings: [] };
     }
   } else {
-    scannerFindings.scanners.gitleaks = { executed: false, note: 'Not attached in environment' };
+    scannerFindings.scanners.gitleaks = {
+      executed: false,
+      error: requireGitleaks ? 'Gitleaks scanner failed to produce report artifact' : null,
+      note: 'Not attached in environment'
+    };
   }
 
   const rootSev = scannerFindings.scanners.npmAuditRoot?.severities || {};
@@ -739,12 +765,16 @@ async function runSecuritySuite() {
   const totalCrit = Number(rootSev.critical || 0) + Number(feSev.critical || 0);
   const totalHigh = Number(rootSev.high || 0) + Number(feSev.high || 0);
   const glLeaks = Number(scannerFindings.scanners.gitleaks?.leaksCount || 0);
+  const scannerStartupFailed =
+    !scannerFindings.scanners.npmAuditRoot?.ok ||
+    !scannerFindings.scanners.npmAuditFrontend?.ok ||
+    (requireGitleaks && !scannerFindings.scanners.gitleaks?.executed);
 
-  saveSuiteResults('security', 'Vulnerability & Security Audit (SignVision AI Vi v3)', results, { baseUrl: BASE_URL });
+  saveSuiteResults('security', 'Vulnerability & Security Scan (300 Checks)', results, { baseUrl: BASE_URL });
   const passed = results.filter((r) => r.status === 'Passed').length;
   const failed = results.length - passed;
-  const policyPassed = failed === 0 && totalCrit === 0 && totalHigh === 0 && glLeaks === 0;
-  scannerFindings.policyEvaluated = { passed: policyPassed, checkFailures: failed, criticalAdvisories: totalCrit, highAdvisories: totalHigh, secretLeaks: glLeaks };
+  const policyPassed = failed === 0 && totalCrit === 0 && totalHigh === 0 && glLeaks === 0 && !scannerStartupFailed;
+  scannerFindings.policyEvaluated = { passed: policyPassed, checkFailures: failed, scannerStartupFailed, criticalAdvisories: totalCrit, highAdvisories: totalHigh, secretLeaks: glLeaks };
   fs.writeFileSync(path.join(DATA_DIR, 'security-findings.json'), JSON.stringify(scannerFindings, null, 2));
 
   const xlsxPath = await writeSuiteWorkbook(
@@ -773,7 +803,7 @@ async function runSecuritySuite() {
 
   writeGithubStepSummary(
     formatStandardSuiteSummary({
-      title: 'Vulnerability & Security Scan — 60 Checks',
+      title: 'Vulnerability & Security Scan — 300 Checks',
       results,
       durationMs: suiteDurationMs,
       extraSections: [scannerSection]

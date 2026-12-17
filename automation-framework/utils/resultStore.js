@@ -1,9 +1,30 @@
+const { execFileSync } = require('node:child_process');
 const fs = require('fs');
 const path = require('path');
 
 const REPORTS_DIR = path.resolve(__dirname, '../reports');
 const SCREENSHOTS_DIR = path.join(REPORTS_DIR, 'screenshots');
 const DATA_DIR = path.join(REPORTS_DIR, 'data');
+
+let cachedCommitSha = null;
+function resolveCommitSha() {
+  if (cachedCommitSha) return cachedCommitSha;
+  const fromEnv = (process.env.GITHUB_SHA || process.env.COMMIT_SHA || '').trim();
+  if (fromEnv) {
+    cachedCommitSha = fromEnv;
+    return cachedCommitSha;
+  }
+  try {
+    cachedCommitSha = execFileSync('git', ['rev-parse', 'HEAD'], {
+      cwd: path.resolve(__dirname, '../..'),
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore']
+    }).trim();
+  } catch {
+    cachedCommitSha = 'unknown';
+  }
+  return cachedCommitSha;
+}
 
 function ensureDirs() {
   fs.mkdirSync(REPORTS_DIR, { recursive: true });
@@ -13,7 +34,9 @@ function ensureDirs() {
 
 function saveSuiteResults(suiteKey, suiteTitle, results, meta = {}) {
   ensureDirs();
+  const commitSha = resolveCommitSha();
   const payload = {
+    commitSha,
     suiteKey,
     suiteTitle,
     generatedAt: new Date().toISOString(),
@@ -41,15 +64,17 @@ function createRecord({
   executionTimeMs,
   screenshotPath = null
 }) {
+  const rawNum = Number(executionTimeMs);
+  const exactMs = Number.isFinite(rawNum) ? Math.max(0, Math.round(rawNum)) : 0;
   return {
     id,
     module,
     description,
     expectedResult,
     actualResult,
-    status, // 'Passed' | 'Failed'
-    executionTime: `${Math.max(1, Math.round(executionTimeMs || 1))} ms`,
-    executionTimeMs: Math.max(1, Math.round(executionTimeMs || 1)),
+    status, // 'Passed' | 'Failed' | 'Skipped'
+    executionTime: `${exactMs} ms`,
+    executionTimeMs: exactMs,
     screenshotPath
   };
 }
@@ -58,6 +83,7 @@ module.exports = {
   REPORTS_DIR,
   SCREENSHOTS_DIR,
   DATA_DIR,
+  resolveCommitSha,
   ensureDirs,
   saveSuiteResults,
   loadSuiteResults,

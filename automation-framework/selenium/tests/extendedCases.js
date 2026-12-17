@@ -1,6 +1,7 @@
 const assert = require('node:assert/strict');
 const path = require('path');
 const { By } = require('selenium-webdriver');
+const { extendSeleniumCases300 } = require('./extendedCases300');
 
 async function extendSeleniumCases({
   driver,
@@ -474,6 +475,24 @@ async function extendSeleniumCases({
     await driver.wait(async () => !(await sos.bodyText()).includes('Temp Backup'), 6000);
     await dashboard.logout();
     return 'Secondary SOS contact added, draft copied, contact removed, and logged out';
+  });
+
+  await extendSeleniumCases300({
+    driver,
+    BASE_URL,
+    auth,
+    dashboard,
+    stt,
+    tts,
+    sos,
+    settings,
+    runCase,
+    ISL_H_JPG,
+    ASL_L_JPG,
+    BLANK_PNG,
+    REPO_ROOT,
+    testPass,
+    extraEmails
   });
 }
 

@@ -7,8 +7,8 @@ const AndroidSosPage = require('../pages/AndroidSosPage');
 const AndroidSettingsPage = require('../pages/AndroidSettingsPage');
 const { extendMobileCases } = require('./extendedMobileCases');
 
-describe('SignVision AI Vi v3 — Android Appium POM E2E Suite (30 Tests)', function () {
-  this.timeout(900000);
+describe('SignVision AI Vi v3 — Android Appium POM E2E Suite (300 Tests)', function () {
+  this.timeout(2700000);
 
   const auth = new AndroidAuthPage();
   const dashboard = new AndroidDashboardPage();

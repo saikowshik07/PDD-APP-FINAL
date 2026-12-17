@@ -1,6 +1,14 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# Inject GITHUB_PATH entries so Node.js / global binaries resolve inside emulator subshells
+if [ -n "${GITHUB_PATH:-}" ] && [ -f "${GITHUB_PATH}" ]; then
+  while IFS= read -r p; do
+    [ -n "$p" ] && PATH="$p:$PATH"
+  done < "${GITHUB_PATH}"
+  export PATH
+fi
+
 adb wait-for-device
 for i in $(seq 1 60); do
   if [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = "1" ]; then
@@ -49,15 +57,24 @@ done
 export APK_PATH="${REPO_ROOT}/mobile/app/build/outputs/apk/debug/app-debug.apk"
 export APPIUM_SMOKE="${APPIUM_SMOKE:-false}"
 
+if [ -f "${APK_PATH}" ]; then
+  echo "Installing APK (${APK_PATH}) onto emulator..."
+  adb install -r "${APK_PATH}"
+else
+  echo "Debug APK missing at ${APK_PATH}"
+  node scripts/generateFallbackAppiumReport.js || true
+  exit 1
+fi
+
 if [ "$APPIUM_SMOKE" != "true" ]; then
   echo "Pushing ISL/ASL/blank test fixtures to emulator /sdcard/Download..."
-  for f in A E F G H I L S M; do
+  for f in A B C E F G H I L O Q S T M; do
     if [ -f "${REPO_ROOT}/backend/sign_media/isl/${f}.jpg" ]; then
       adb push "${REPO_ROOT}/backend/sign_media/isl/${f}.jpg" "/sdcard/Download/isl_${f}.jpg" >/dev/null
       adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/isl_${f}.jpg" >/dev/null || true
     fi
   done
-  for f in A B C D K L O; do
+  for f in A B C D E F G H I K L M N O P Q R S T U W X Y; do
     if [ -f "${REPO_ROOT}/backend/sign_media/asl/${f}.jpg" ]; then
       adb push "${REPO_ROOT}/backend/sign_media/asl/${f}.jpg" "/sdcard/Download/asl_${f}.jpg" >/dev/null
       adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/asl_${f}.jpg" >/dev/null || true
@@ -75,8 +92,18 @@ if [ "$APPIUM_SMOKE" != "true" ]; then
   adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/Download/blank_frame.png" >/dev/null || true
 fi
 
+set +e
 npm run test:appium
+APPIUM_RC=$?
+set -e
+
+if [ "${APPIUM_RC}" -ne 0 ] && [ ! -f reports/Appium_Report.xlsx ]; then
+  APPIUM_FALLBACK_REASON="npm run test:appium exited with code ${APPIUM_RC} before producing Appium_Report.xlsx" \
+    node scripts/generateFallbackAppiumReport.js || true
+fi
 
 if [ "${RUN_MASTER_REPORT:-false}" = "true" ]; then
-  npm run report:master
+  npm run report:master || true
 fi
+
+exit "${APPIUM_RC}"

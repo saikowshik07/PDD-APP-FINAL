@@ -1,0 +1,133 @@
+name: SignVision AI — Backend & API Security Review
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  security-review:
+    name: SAST, Dependency, Secret & 300-Check API Security Audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Dependencies & Build Frontend
+        run: |
+          npm ci || npm install
+          cd frontend && (npm ci || npm install) && npm run build && cd ..
+          pip install -r backend/requirements.txt
+          cd automation-framework && npm install --no-audit --no-fund
+
+      - name: Run Backend Express & FastAPI SAST + Dependency Review
+        working-directory: automation-framework
+        run: node scripts/generateBackendSecuritySuite.js
+
+      - name: Run Gitleaks Secret Scanner (Fail Immediately on Scanner Error)
+        run: |
+          GITLEAKS_VERSION=8.21.2
+          curl -sfL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz" -o /tmp/gitleaks.tar.gz
+          tar -xzf /tmp/gitleaks.tar.gz -C /tmp gitleaks
+          chmod +x /tmp/gitleaks
+          set +e
+          /tmp/gitleaks detect --source . --no-git --redact --report-format json --report-path /tmp/gitleaks-report.json
+          GITLEAKS_RC=$?
+          set -e
+          if [ "$GITLEAKS_RC" -ne 0 ] && [ "$GITLEAKS_RC" -ne 1 ]; then
+            echo "Gitleaks scanner failed to execute properly (exit=$GITLEAKS_RC)"
+            exit "$GITLEAKS_RC"
+          fi
+          test -f /tmp/gitleaks-report.json
+
+      - name: Start Isolated CI Backend Pool & Inference Services
+        env:
+          SUPABASE_URL: ' '
+          SUPABASE_SERVICE_ROLE_KEY: ' '
+          SUPABASE_ANON_KEY: ' '
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PYTHON_SERVICE_URL: http://127.0.0.1:8000
+        run: |
+          export JWT_SECRET="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
+          rm -f /tmp/ci-db-sec-*.json
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_security.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_security.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          for p in 5000 5001 5002; do
+            PORT="$p" DB_FILE="/tmp/ci-db-sec-${p}.json" node backend/server.js > "/tmp/express_security_${p}.log" 2>&1 &
+          done
+          for p in 5000 5001 5002; do
+            for i in $(seq 1 30); do
+              if curl -sf "http://127.0.0.1:${p}/api/health" >/dev/null && \
+                 curl -sf "http://127.0.0.1:${p}/api/models/status" | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+                break
+              fi
+              if [ "$i" -eq 30 ]; then
+                cat "/tmp/express_security_${p}.log" || true
+                exit 1
+              fi
+              sleep 1
+            done
+          done
+
+      - name: Run Security Control Checks & Vulnerability Scanners (300 Checks)
+        working-directory: automation-framework
+        timeout-minutes: 5
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          SIGNVISION_EXTRA_BASE_URLS: http://127.0.0.1:5001,http://127.0.0.1:5002
+          GITLEAKS_REPORT_PATH: /tmp/gitleaks-report.json
+          REQUIRE_GITLEAKS: 'true'
+        run: npm run test:security
+
+      - name: Verify Security Check Inventory (300 Checks)
+        if: ${{ !cancelled() }}
+        working-directory: automation-framework
+        run: npm run verify:inventory -- --suite=security --strict
+
+      - name: Collect Backend Diagnostics
+        if: always()
+        run: |
+          mkdir -p automation-framework/reports/logs
+          cp /tmp/ai_security.log automation-framework/reports/logs/ai_security.log 2>/dev/null || true
+          cp /tmp/express_security_*.log automation-framework/reports/logs/ 2>/dev/null || true
+          cp /tmp/gitleaks-report.json automation-framework/reports/logs/gitleaks-report.json 2>/dev/null || true
+
+      - name: Upload Security Review & Scan Artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-review-reports
+          path: |
+            automation-framework/reports/findings.xlsx
+            automation-framework/reports/security-review.md
+            automation-framework/reports/dependency-report.md
+            automation-framework/reports/executive-summary.md
+            automation-framework/reports/Security_Report.xlsx
+            automation-framework/reports/Security_Report.html
+            automation-framework/reports/data/security.json
+            automation-framework/reports/data/security-findings.json
+            automation-framework/reports/data/backend-security-audit.json
+            automation-framework/reports/logs/

@@ -1,6 +1,6 @@
 const fs = require('fs');
 const path = require('path');
-const { ensureDirs, REPORTS_DIR } = require('../utils/resultStore');
+const { ensureDirs, REPORTS_DIR, resolveCommitSha } = require('../utils/resultStore');
 const { computeStats } = require('./excelReporter');
 
 function escapeHtml(val) {
@@ -128,7 +128,7 @@ function buildHtmlDocument(title, suiteEntries) {
     <header>
       <div>
         <h1>${escapeHtml(title)}</h1>
-        <div class="meta">SignVision AI Vi v3 — Generated ${escapeHtml(new Date().toISOString())}</div>
+        <div class="meta">SignVision AI Vi v3 — Commit <code>${escapeHtml(resolveCommitSha())}</code> — Generated ${escapeHtml(new Date().toISOString())}</div>
       </div>
     </header>
     <section class="kpis">

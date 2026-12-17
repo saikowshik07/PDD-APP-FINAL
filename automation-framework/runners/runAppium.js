@@ -102,7 +102,7 @@ async function runAppiumSuite() {
         'appium:adbExecTimeout': 90000,
         'appium:uiautomator2ServerLaunchTimeout': 90000,
         'appium:uiautomator2ServerInstallTimeout': 90000,
-        'appium:newCommandTimeout': 240
+        'appium:newCommandTimeout': 300
       }
     });
 

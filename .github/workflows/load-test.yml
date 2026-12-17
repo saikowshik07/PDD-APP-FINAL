@@ -1,0 +1,135 @@
+name: SignVision AI — k6 Baseline Load Testing
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 'Load profile (baseline_100vu_1m runs 100 continuous VUs for 1m; ci_40_scenarios runs 40 distinct API scenarios)'
+        required: false
+        default: 'baseline_100vu_1m'
+        type: choice
+        options:
+          - baseline_100vu_1m
+          - ci_40_scenarios
+
+jobs:
+  load-test:
+    name: Baseline API Load Testing (k6)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up k6
+        uses: grafana/setup-k6-action@v1
+
+      - name: Install Dependencies
+        run: |
+          npm ci || npm install
+          pip install -r backend/requirements.txt
+          cd automation-framework && npm install --no-audit --no-fund
+
+      - name: Start Isolated CI Backend & Inference Services
+        env:
+          SUPABASE_URL: ' '
+          SUPABASE_SERVICE_ROLE_KEY: ' '
+          SUPABASE_ANON_KEY: ' '
+          DB_FILE: /tmp/ci-db-load.json
+          INFERENCE_SERVICE_URL: http://127.0.0.1:8000
+          PYTHON_SERVICE_URL: http://127.0.0.1:8000
+          PORT: 5000
+        run: |
+          export JWT_SECRET="$(node -e 'console.log(require("crypto").randomBytes(32).toString("hex"))')"
+          rm -f /tmp/ci-db-load.json
+          python backend/ai_service.py --serve --host 127.0.0.1 --port 8000 > /tmp/ai_load.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:8000/health >/dev/null; then break; fi
+            if [ "$i" -eq 45 ]; then
+              cat /tmp/ai_load.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+          node backend/server.js > /tmp/express_load.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:5000/api/health >/dev/null && \
+               curl -sf http://127.0.0.1:5000/api/models/status | node -e "const d=JSON.parse(require('fs').readFileSync(0,'utf8')); process.exit(d.models?.isl?.ready && d.models?.asl?.ready ? 0 : 1)"; then
+              break
+            fi
+            if [ "$i" -eq 30 ]; then
+              cat /tmp/express_load.log || true
+              exit 1
+            fi
+            sleep 1
+          done
+
+      - name: Execute k6 100-VU Baseline Load Test (1 Minute)
+        if: ${{ inputs.profile != 'ci_40_scenarios' }}
+        working-directory: automation-framework
+        timeout-minutes: 5
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          K6_VUS: '100'
+          K6_DURATION: '1m'
+        run: |
+          mkdir -p reports/data
+          set +e
+          k6 run \
+            --summary-export=reports/data/k6-summary.json \
+            --summary-trend-stats="avg,min,med,max,p(90),p(95)" \
+            load/baseline-100vu.k6.js
+          K6_RC=$?
+          set -e
+          if [ -f reports/data/k6-summary.json ]; then
+            node load/parseK6Summary.js reports/data/k6-summary.json
+          fi
+          exit "$K6_RC"
+
+      - name: Execute k6 40-Scenario API Baseline Suite
+        if: ${{ inputs.profile == 'ci_40_scenarios' }}
+        working-directory: automation-framework
+        timeout-minutes: 6
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          K6_PROFILE: ci_baseline
+        run: |
+          npm run test:load
+          npm run verify:inventory -- --suite=load --strict
+
+      - name: Collect Backend Diagnostics
+        if: always()
+        run: |
+          mkdir -p automation-framework/reports/logs
+          cp /tmp/ai_load.log automation-framework/reports/logs/ai_load.log 2>/dev/null || true
+          cp /tmp/express_load.log automation-framework/reports/logs/express_load.log 2>/dev/null || true
+
+      - name: Upload k6 Load Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: k6-load-test-reports
+          path: |
+            automation-framework/reports/Load_Report.xlsx
+            automation-framework/reports/Load_Report.html
+            automation-framework/reports/load-summary.md
+            automation-framework/reports/data/k6-summary.json
+            automation-framework/reports/data/load-100vu-metrics.json
+            automation-framework/reports/data/load-metrics.json
+            automation-framework/reports/data/load.json
+            automation-framework/reports/logs/

@@ -243,9 +243,18 @@ fun SosScreen(
         }
     }
 
+    fun cancelContact() {
+        showAddDialog = false
+        contactName = ""
+        contactPhone = ""
+        contactCategory = "Family"
+        isPriorityContact = true
+        contactFormError = null
+    }
+
     if (showAddDialog) {
         AlertDialog(
-            onDismissRequest = { showAddDialog = false },
+            onDismissRequest = { cancelContact() },
             title = { Text("Add Emergency Contact", color = Color.White, fontSize = titleFontSize) },
             text = {
                 Column(
@@ -346,7 +355,7 @@ fun SosScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("CANCEL", color = TextMuted) }
+                TextButton(onClick = { cancelContact() }) { Text("CANCEL", color = TextMuted) }
             },
             containerColor = SurfaceSlate
         )
@@ -622,6 +631,12 @@ fun SosScreen(
                                             SosHelper.normalizeE164Phone(sessionManager.emergencyContactPhone)) {
                                             sessionManager.emergencyContactName = null
                                             sessionManager.emergencyContactPhone = null
+                                        }
+                                        if (lastRecipientPhone == SosHelper.normalizeE164Phone(contact.phone)) {
+                                            lastDraftMessage = null
+                                            lastRecipientName = null
+                                            lastRecipientPhone = null
+                                            showFallbackActions = false
                                         }
                                         loadContacts()
                                     } catch (e: Exception) {

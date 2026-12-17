@@ -245,7 +245,7 @@ fun AuthScreen(
                     errorMessage = "Please fill in all details."
                     return@Button
                 }
-                if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
+                if (!android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()) {
                     errorMessage = "Please enter a valid email address."
                     return@Button
                 }

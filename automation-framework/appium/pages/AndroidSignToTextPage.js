@@ -53,9 +53,11 @@ class AndroidSignToTextPage extends AndroidBasePage {
       await this._switchToListViewIfAvailable();
       // DocumentsUI remembers the last directory. Always select by filename,
       // never by the first thumbnail or by a suggested search result.
+      const inDownloads = await this.isTextVisible('Downloads', 800);
       const roots = await $('android=new UiSelector().descriptionContains("Show roots")');
-      if (await roots.isDisplayed().catch(() => false)) {
+      if (!inDownloads && await roots.isDisplayed().catch(() => false)) {
         await roots.click();
+        await driver.pause(500);
         await this.tapExactText('Downloads', 6000);
         await driver.pause(500);
         await this._switchToListViewIfAvailable();
@@ -63,10 +65,15 @@ class AndroidSignToTextPage extends AndroidBasePage {
       if (!(await this._tryClickPickerItem(filename))) {
         const target = await $(`android=new UiScrollable(new UiSelector().scrollable(true)).setMaxSearchSwipes(40).scrollIntoView(new UiSelector().text("${filename}"))`);
         await target.waitForDisplayed({ timeout: 6000 });
-        await target.click();
+        // RecyclerView can rebind rows after a scroll. Resolve the exact name again.
+        await driver.pause(350);
+        await this.tapExactText(filename, 5000);
       }
+      await driver.waitUntil(async () => (await driver.getCurrentPackage()) === 'com.example.signvisionai',
+        { timeout: 6000, timeoutMsg: 'DocumentsUI did not return ' + filename });
       await this.waitForText('Start Camera', 10000);
     } catch (err) {
+      await driver.saveScreenshot(require('path').join(require('../../utils/resultStore').SCREENSHOTS_DIR, 'picker-' + filename + '.png')).catch(() => {});
       // Recover out of system picker so remaining suite cases are not stranded
       for (let i = 0; i < 3; i += 1) {
         if (await this.isTextVisible('Start Camera', 1000)) break;

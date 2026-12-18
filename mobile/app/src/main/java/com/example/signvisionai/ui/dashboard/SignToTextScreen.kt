@@ -56,8 +56,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.signvisionai.BuildConfig
 import com.example.signvisionai.data.api.ApiClient
-import com.example.signvisionai.data.api.BackendConnectionMonitor
-import com.example.signvisionai.data.api.BackendPhase
 import com.example.signvisionai.data.api.PredictRequest
 import com.example.signvisionai.data.api.PredictResponse
 import com.example.signvisionai.data.api.TranslationRequest
@@ -95,7 +93,6 @@ fun SignToTextScreen(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val connectionState by BackendConnectionMonitor.state.collectAsStateWithLifecycle()
 
     var selectedLanguage by remember { mutableStateOf("ISL") }
     val activeLanguageState = rememberUpdatedState(selectedLanguage)
@@ -535,19 +532,7 @@ fun SignToTextScreen(
             }
         }
 
-        val modelBlocked = !connectionState.modelReady && connectionState.phase == BackendPhase.ERROR
-        if (modelBlocked) {
-            Text(
-                text = if (connectionState.backendReachable) {
-                    "Sign recognition is temporarily unavailable."
-                } else {
-                    "Can’t connect. Try again."
-                },
-                color = CoralRed,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium
-            )
-        } else if (selectedLanguage == "ASL") {
+        if (selectedLanguage == "ASL") {
             Text(
                 text = "ASL supports letters A–I and K–Y (J and Z require motion recordings).",
                 color = TextMuted,

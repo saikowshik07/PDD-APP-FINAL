@@ -1,0 +1,5 @@
+project_id = "signvision"
+
+[functions.signvision]
+verify_jwt = false
+entrypoint = "./functions/signvision/index.js"

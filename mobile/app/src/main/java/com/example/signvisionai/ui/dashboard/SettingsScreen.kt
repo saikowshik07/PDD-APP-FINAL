@@ -17,7 +17,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.signvisionai.BuildConfig
 import com.example.signvisionai.data.api.AccessibilitySettings
 import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.BackendConnectionMonitor
@@ -51,7 +50,7 @@ fun SettingsScreen(
     var largeTextState by remember { mutableStateOf(sessionManager.largeText) }
     var highContrastState by remember { mutableStateOf(sessionManager.highContrast) }
     var voiceAssistantState by remember { mutableStateOf(sessionManager.voiceAssistant) }
-    var serverUrlInput by remember { mutableStateOf(sessionManager.serverUrl) }
+
     var emergencyNameInput by remember { mutableStateOf(sessionManager.emergencyContactName.orEmpty()) }
     var emergencyPhoneInput by remember { mutableStateOf(sessionManager.emergencyContactPhone.orEmpty()) }
     var includeLocationOptIn by remember { mutableStateOf(sessionManager.sosIncludeLocation) }
@@ -342,83 +341,25 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = if (BuildConfig.DEBUG) "ACTIVE BACKEND URL (DEBUG CONFIGURABLE)" else "PRODUCTION BACKEND URL (AUTOMATIC)",
+                text = "SUPABASE CONNECTION",
                 color = TextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
             )
 
-            if (BuildConfig.DEBUG) {
-                OutlinedTextField(
-                    value = serverUrlInput,
-                    onValueChange = { serverUrlInput = it },
-                    placeholder = { Text(sessionManager.compiledApiBaseUrl, color = TextMuted) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = TextPrimary,
-                        unfocusedTextColor = TextPrimary,
-                        focusedBorderColor = MintPrimary,
-                        unfocusedBorderColor = BorderSlate,
-                        focusedContainerColor = BgInk,
-                        unfocusedContainerColor = BgInk,
-                        cursorColor = MintPrimary
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Button(
-                        onClick = {
-                            val cleaned = serverUrlInput.trim().removeSuffix("/")
-                            if (cleaned.startsWith("http://") || cleaned.startsWith("https://")) {
-                                sessionManager.serverUrl = cleaned
-                                ApiClient.clearCache()
-                                BackendConnectionMonitor.checkNow(force = true)
-                                Toast.makeText(context, "Testing $cleaned", Toast.LENGTH_SHORT).show()
-                            } else {
-                                Toast.makeText(context, "Enter http:// or https:// URL", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk),
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) {
-                        Text(text = "APPLY & TEST", fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-
-                    OutlinedButton(
-                        onClick = {
-                            sessionManager.resetServerUrlToDefault()
-                            serverUrlInput = sessionManager.compiledApiBaseUrl
-                            ApiClient.clearCache()
-                            BackendConnectionMonitor.checkNow(force = true)
-                        },
-                        shape = RoundedCornerShape(12.dp),
-                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
-                        modifier = Modifier.weight(1f).height(46.dp)
-                    ) {
-                        Text(text = "RESET DEFAULT", fontSize = 12.sp, color = TextPrimary, fontWeight = FontWeight.SemiBold)
-                    }
-                }
-            } else {
-                Text(
-                    text = sessionManager.serverUrl,
-                    color = TextPrimary,
-                    fontSize = textFontSize,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Button(
-                    onClick = { BackendConnectionMonitor.checkNow(force = true) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk),
-                    modifier = Modifier.fillMaxWidth().height(48.dp)
-                ) {
-                    Text(text = "RETRY CONNECTION", fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                }
+            Text(
+                text = sessionManager.serverUrl,
+                color = TextPrimary,
+                fontSize = textFontSize,
+                fontWeight = FontWeight.SemiBold
+            )
+            Button(
+                onClick = { BackendConnectionMonitor.checkNow(force = true) },
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk),
+                modifier = Modifier.fillMaxWidth().height(48.dp)
+            ) {
+                Text(text = "RETRY CONNECTION", fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

@@ -6,7 +6,7 @@ import com.example.signvisionai.BuildConfig
 import com.example.signvisionai.R
 
 class SessionManager(context: Context) {
-    private val appContext: Context = context.applicationContext
+    internal val appContext: Context = context.applicationContext
     private val prefs: SharedPreferences =
         appContext.getSharedPreferences("signvision_prefs", Context.MODE_PRIVATE)
 
@@ -29,54 +29,12 @@ class SessionManager(context: Context) {
         private const val KEY_SOS_TEST_MODE = "sos_test_mode"
     }
 
-    // Read from generated Android string resource so kotlinc can never inline a stale Java static final constant.
-    val compiledApiBaseUrl: String
-        get() = appContext.getString(R.string.api_base_url).trim().removeSuffix("/")
-
-    init {
-        val currentCompiled = compiledApiBaseUrl
-        val previousSnapshot = prefs.getString(KEY_COMPILED_URL_SNAPSHOT, null)
-        if (previousSnapshot != currentCompiled) {
-            prefs.edit()
-                .putString(KEY_COMPILED_URL_SNAPSHOT, currentCompiled)
-                .remove(KEY_DEBUG_SERVER_OVERRIDE)
-                .remove(KEY_LEGACY_SERVER_URL)
-                .apply()
-        } else if (prefs.contains(KEY_LEGACY_SERVER_URL)) {
-            prefs.edit().remove(KEY_LEGACY_SERVER_URL).apply()
-        }
-    }
+    val serverUrl: String
+        get() = appContext.getString(R.string.api_base_url)
 
     var token: String?
         get() = prefs.getString(KEY_TOKEN, null)
         set(value) = prefs.edit().putString(KEY_TOKEN, value).apply()
-
-    /**
-     * Single source of truth for the backend URL:
-     * - Production builds always use compiledApiBaseUrl (no manual entry required on install/reinstall).
-     * - Debug builds default to compiledApiBaseUrl (from local.properties / Gradle config) and allow a developer override.
-     */
-    var serverUrl: String
-        get() {
-            if (!BuildConfig.DEBUG) {
-                return compiledApiBaseUrl
-            }
-            val overrideUrl = prefs.getString(KEY_DEBUG_SERVER_OVERRIDE, null)?.trim()?.removeSuffix("/")
-            return if (!overrideUrl.isNullOrEmpty()) overrideUrl else compiledApiBaseUrl
-        }
-        set(value) {
-            if (!BuildConfig.DEBUG) return
-            val cleaned = value.trim().removeSuffix("/")
-            if (cleaned.isEmpty() || cleaned == compiledApiBaseUrl) {
-                prefs.edit().remove(KEY_DEBUG_SERVER_OVERRIDE).apply()
-            } else {
-                prefs.edit().putString(KEY_DEBUG_SERVER_OVERRIDE, cleaned).apply()
-            }
-        }
-
-    fun resetServerUrlToDefault() {
-        prefs.edit().remove(KEY_DEBUG_SERVER_OVERRIDE).apply()
-    }
 
     var userName: String?
         get() = prefs.getString(KEY_USER_NAME, null)

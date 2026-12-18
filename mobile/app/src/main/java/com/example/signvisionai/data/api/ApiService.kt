@@ -7,11 +7,9 @@ interface ApiService {
     @GET("api/health")
     suspend fun checkHealth(): HealthResponse
 
-    @GET("api/models/status")
     suspend fun getModelStatus(): Response<ModelStatusResponse>
 
-    @POST("api/predict")
-    suspend fun predictSign(@Body request: PredictRequest): Response<PredictResponse>
+    suspend fun predictSign(request: PredictRequest): Response<PredictResponse>
 
     @POST("api/auth/register")
     suspend fun register(@Body request: RegisterRequest): AuthResponse

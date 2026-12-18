@@ -26,61 +26,12 @@ fun resolveBuildSetting(key: String): String? {
     return null
 }
 
-fun isDisallowedProductionHost(rawHost: String): Boolean {
-    val host = rawHost.lowercase().trim().trim('[', ']')
-    if (host.isEmpty()) return true
-    if (host in setOf("localhost", "127.0.0.1", "::1", "0.0.0.0", "10.0.2.2", "10.0.3.2")) {
-        return true
-    }
-    if (host.endsWith(".local") || host.endsWith(".localhost") || host.endsWith(".internal")) {
-        return true
-    }
-    val ipv4Parts = host.split(".")
-    if (ipv4Parts.size == 4 && ipv4Parts.all { it.toIntOrNull() in 0..255 }) {
-        val o1 = ipv4Parts[0].toInt()
-        val o2 = ipv4Parts[1].toInt()
-        if (o1 == 10) return true
-        if (o1 == 127) return true
-        if (o1 == 169 && o2 == 254) return true
-        if (o1 == 192 && o2 == 168) return true
-        if (o1 == 172 && o2 in 16..31) return true
-    }
-    return false
+val supabaseUrl = resolveBuildSetting("SUPABASE_URL")?.trimEnd('/')
+    ?: "https://opnofribctbxxkthaxwt.supabase.co"
+require(URI(supabaseUrl).let { it.scheme == "https" && it.host != null && it.rawAuthority == it.host && it.path.isEmpty() && it.query == null && it.fragment == null }) {
+    "SUPABASE_URL must be your project's HTTPS origin"
 }
-
-fun validateProductionApiUrl(url: String): String? {
-    if (url.isBlank()) {
-        return "PROD_API_BASE_URL is required for release builds (e.g. -PPROD_API_BASE_URL=https://api.yourdomain.com or in local.properties)."
-    }
-    val uri = try {
-        URI(url)
-    } catch (e: Exception) {
-        return "PROD_API_BASE_URL ('$url') is not a valid URI: ${e.message}"
-    }
-    if (!uri.scheme.equals("https", ignoreCase = true)) {
-        return "PROD_API_BASE_URL ('$url') must use https:// in production builds."
-    }
-    val host = uri.host ?: return "PROD_API_BASE_URL ('$url') must include a valid hostname."
-    if (isDisallowedProductionHost(host)) {
-        return "PROD_API_BASE_URL ('$url') cannot point to localhost, an emulator loopback (10.0.2.2), or a private LAN address."
-    }
-    return null
-}
-
-val debugApiBaseUrl = (
-    resolveBuildSetting("API_BASE_URL_DEBUG")
-        ?: resolveBuildSetting("API_BASE_URL")
-        ?: "http://10.0.2.2:5000"
-).trim().removeSuffix("/")
-
-val releaseApiBaseUrl = (
-    resolveBuildSetting("PROD_API_BASE_URL")
-        ?: resolveBuildSetting("API_BASE_URL_RELEASE")
-        ?: ""
-).trim().removeSuffix("/")
-
-val supabaseUrl = resolveBuildSetting("SUPABASE_URL") ?: ""
-val supabaseAnonKey = resolveBuildSetting("SUPABASE_ANON_KEY") ?: ""
+val functionsUrl = "$supabaseUrl/functions/v1/signvision"
 
 android {
     namespace = "com.example.signvisionai"
@@ -92,23 +43,8 @@ android {
         versionCode = 1
         versionName = "1.0"
 
-        buildConfigField("String", "SUPABASE_URL", "\"$supabaseUrl\"")
-        buildConfigField("String", "SUPABASE_ANON_KEY", "\"$supabaseAnonKey\"")
-    }
-
-    buildTypes {
-        debug {
-            buildConfigField("String", "API_BASE_URL", "\"$debugApiBaseUrl\"")
-            resValue("string", "api_base_url", debugApiBaseUrl)
-            manifestPlaceholders["usesCleartextTraffic"] = "true"
-        }
-        release {
-            isMinifyEnabled = false
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            buildConfigField("String", "API_BASE_URL", "\"$releaseApiBaseUrl\"")
-            resValue("string", "api_base_url", releaseApiBaseUrl)
-            manifestPlaceholders["usesCleartextTraffic"] = "false"
-        }
+        resValue("string","api_base_url",functionsUrl)
+        manifestPlaceholders["usesCleartextTraffic"] = "false"
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -125,18 +61,6 @@ android {
       resources {
         excludes += "/META-INF/{AL2.0,LGPL2.1}"
       }
-    }
-}
-
-gradle.taskGraph.whenReady {
-    val runningReleaseTask = allTasks.any { task ->
-        task.project.path == project.path && task.name.contains("Release")
-    }
-    if (runningReleaseTask) {
-        val error = validateProductionApiUrl(releaseApiBaseUrl)
-        if (error != null) {
-            throw GradleException(error)
-        }
     }
 }
 

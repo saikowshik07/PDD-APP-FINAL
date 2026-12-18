@@ -136,14 +136,22 @@ fun TextToSignScreen(
         }
 
         statusNotice = if (plan.missingWordMotionAssets.isNotEmpty()) {
-            "Word motion asset missing for ${plan.language.code} (${plan.missingWordMotionAssets.joinToString(", ")}); playing ${plan.language.code} Fingerspelling with verified Sign references."
+            "Fingerspelling in ${plan.language.code}. Word signs are unavailable for ${plan.missingWordMotionAssets.joinToString(", ")}."
         } else {
-            "Playing ${plan.language.code} Fingerspelling Sign references."
+            "Fingerspelling in ${plan.language.code}."
         }
 
         playbackJob = scope.launch {
             isPlaying = true
-            if (logToHistory) {
+            for (idx in plan.steps.indices) {
+                currentStepIndex = idx
+                delay(950L)
+            }
+            isPlaying = false
+        }
+
+        if (logToHistory) {
+            scope.launch {
                 try {
                     val api = ApiClient.getApiService(sessionManager)
                     api.addTranslation(
@@ -158,12 +166,6 @@ fun TextToSignScreen(
                     // Keep playback smooth even offline
                 }
             }
-
-            for (idx in plan.steps.indices) {
-                currentStepIndex = idx
-                delay(950L)
-            }
-            isPlaying = false
         }
     }
 

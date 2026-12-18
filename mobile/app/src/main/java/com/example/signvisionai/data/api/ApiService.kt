@@ -44,4 +44,13 @@ interface ApiService {
 
     @POST("api/emergency/sos")
     suspend fun sendEmergencySos(@Body request: SosRequest): SosResponse
+
+    @POST("api/accessibility/rooms")
+    suspend fun createAccessibilityRoom(@Body request: AccessibilityRoomRequest): AccessibilityRoom
+
+    @GET("api/accessibility/rooms/{id}")
+    suspend fun getAccessibilityRoom(@Path("id") id: String): AccessibilityRoom
+
+    @DELETE("api/accessibility/rooms/{id}")
+    suspend fun closeAccessibilityRoom(@Path("id") id: String): Map<String, Boolean>
 }

@@ -1,4 +1,5 @@
 import express from 'npm:express@4.21.2'
+import { mountAccessibility } from './accessibility.js'
 import bcrypt from 'npm:bcryptjs@2.4.3'
 import crypto from 'node:crypto'
 import { Buffer } from 'node:buffer'
@@ -553,5 +554,7 @@ app.post('/api/emergency/sos', authenticate, async (req, res) => {
     } catch (e) { return res.status(500).json({ error: e.message }); }
 });
 
+
+mountAccessibility(app, supabase, authenticate)
 
 service.listen(8000)

@@ -10,6 +10,8 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import kotlin.math.sqrt
 
+internal data class HandFraming(val hands: Int, val nearEdge: Boolean)
+
 internal class PhoneRecognizer(context: Context) {
     private val models = listOf("asl", "isl").associateWith { language ->
         SignClassifier.load(context.assets.open("$language.bin"), language == "asl")
@@ -37,10 +39,13 @@ internal class PhoneRecognizer(context: Context) {
     }
 
     @Synchronized
-    fun predict(language: String, frame: Bitmap, rotationDegrees: Int, stream: Long? = null): PredictResponse {
+    fun predict(
+        language: String, frame: Bitmap, rotationDegrees: Int, stream: Long? = null,
+        reportFraming: (HandFraming) -> Unit = {}
+    ): PredictResponse {
         val start = android.os.SystemClock.elapsedRealtime()
         val model = models[language.lowercase()] ?: return PredictResponse("unsupported")
-        val vector = handFeatures(frame, rotationDegrees, stream) ?: return PredictResponse("no_hand")
+        val vector = handFeatures(frame, rotationDegrees, stream, reportFraming) ?: return PredictResponse("no_hand")
         val scores = model.scores(vector)
         val best = scores.indices.maxBy { scores[it] }
         val accepted = scores[best] >= 0.65
@@ -50,7 +55,10 @@ internal class PhoneRecognizer(context: Context) {
     }
 
     @Synchronized
-    fun handFeatures(frame: Bitmap, rotationDegrees: Int, stream: Long? = null): DoubleArray? {
+    fun handFeatures(
+        frame: Bitmap, rotationDegrees: Int, stream: Long? = null,
+        reportFraming: (HandFraming) -> Unit = {}
+    ): DoubleArray? {
         val start = android.os.SystemClock.elapsedRealtime()
         val scale = minOf(1f, 640f / maxOf(frame.width, frame.height))
         val matrix = Matrix().apply {
@@ -77,6 +85,10 @@ internal class PhoneRecognizer(context: Context) {
             } finally {
                 image.close()
             }
+            reportFraming(HandFraming(
+                hands = hands.size,
+                nearEdge = hands.any { hand -> hand.any { it.x() !in 0.035f..0.965f || it.y() !in 0.035f..0.965f } }
+            ))
             if (hands.isEmpty()) return null
             val ratio = bitmap.height.toDouble()/bitmap.width
             val vector = DoubleArray(129)

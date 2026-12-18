@@ -7,9 +7,13 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="personal_signs_v1.xml"/>
         <exclude domain="sharedpref" path="emergency_relay_v1.xml"/>
+        <exclude domain="sharedpref" path="lecture_moments_v1.xml"/>
+        <exclude domain="sharedpref" path="accessibility_rooms_v1.xml"/>
     </cloud-backup>
     <device-transfer>
         <exclude domain="sharedpref" path="personal_signs_v1.xml"/>
         <exclude domain="sharedpref" path="emergency_relay_v1.xml"/>
+        <exclude domain="sharedpref" path="lecture_moments_v1.xml"/>
+        <exclude domain="sharedpref" path="accessibility_rooms_v1.xml"/>
     </device-transfer>
 </data-extraction-rules>

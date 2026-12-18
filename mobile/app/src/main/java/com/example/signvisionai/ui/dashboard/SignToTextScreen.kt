@@ -56,6 +56,7 @@ import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.TranslationRequest
 import com.example.signvisionai.data.local.SessionManager
 import com.example.signvisionai.ml.PredictionStabilizer
+import com.example.signvisionai.ml.HandFraming
 import com.example.signvisionai.ml.PersonalSign
 import com.example.signvisionai.ml.PersonalSigns
 import com.example.signvisionai.ml.PersonalSignStore
@@ -86,7 +87,8 @@ import java.util.concurrent.atomic.AtomicLong
 @Composable
 fun SignToTextScreen(
     sessionManager: SessionManager,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialFramingGuide: Boolean = false
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -155,6 +157,44 @@ fun SignToTextScreen(
     DisposableEffect(Unit) {
         onDispose {
             analysisExecutor.shutdown()
+        }
+    }
+
+    var showFramingGuide by remember { mutableStateOf(initialFramingGuide) }
+    var expectedHands by remember { mutableIntStateOf(1) }
+    var framingLabel by remember { mutableStateOf("Start the camera to check framing.") }
+    var goodFrames by remember { mutableIntStateOf(0) }
+    var badFrames by remember { mutableIntStateOf(0) }
+    var framingReady by remember { mutableStateOf(false) }
+
+    LaunchedEffect(showFramingGuide, expectedHands, useFrontCamera, isCameraRunning) {
+        goodFrames = 0
+        badFrames = 0
+        framingReady = false
+        framingLabel = if (isCameraRunning) "Place your hands in the camera view." else "Start the camera to check framing."
+    }
+
+    fun updateFraming(framing: HandFraming?) {
+        if (!showFramingGuide || framing == null) return
+        val ready = framing.hands == expectedHands && !framing.nearEdge
+        framingLabel = when {
+            framing.hands == 0 -> "No hands visible. Raise your hand inside the preview."
+            framing.hands < expectedHands -> "Only one hand visible. Bring your other hand into view."
+            framing.hands > expectedHands -> "Two hands visible. Lower the extra hand."
+            framing.nearEdge -> "Move your fingers away from the edge."
+            else -> if (expectedHands == 2) "Both hands are in view." else "Your hand is in view."
+        }
+        if (ready) {
+            badFrames = 0
+            goodFrames = (goodFrames + 1).coerceAtMost(3)
+            if (goodFrames >= 3 && !framingReady) {
+                framingReady = true
+                accessibilityVibration(context, longArrayOf(0, 100))
+            }
+        } else {
+            goodFrames = 0
+            badFrames = (badFrames + 1).coerceAtMost(3)
+            if (badFrames >= 3) framingReady = false
         }
     }
 
@@ -229,21 +269,23 @@ fun SignToTextScreen(
         rotationDegrees: Int,
         requestCameraEpoch: Long? = null
     ) {
+        var handFraming: HandFraming? = null
         val started = System.currentTimeMillis()
         val activeStabilizer = if (source == "upload") photoStabilizer else stabilizer
         fun isCurrent() = requestEpoch == languageEpoch.get() &&
             (requestCameraEpoch == null || requestCameraEpoch == cameraEpoch.get())
         if (personalMode) {
-            if (source != "camera" || (teaching && captureAt == 0L)) return
+            if (source != "camera" || (teaching && captureAt == 0L && !showFramingGuide)) return
             val scheduled = captureAt
-            if (scheduled > SystemClock.elapsedRealtime()) return
+            if (scheduled > SystemClock.elapsedRealtime() && !showFramingGuide) return
             try {
                 val features = withContext(Dispatchers.Default) {
-                    ApiClient.phoneRecognizer(sessionManager).handFeatures(frame, rotationDegrees, requestCameraEpoch)
+                    ApiClient.phoneRecognizer(sessionManager).handFeatures(frame, rotationDegrees, requestCameraEpoch) { handFraming = it }
                 }
                 if (!isCurrent() || !personalMode || captureAt != scheduled) return
+                updateFraming(handFraming)
                 if (teaching) {
-                    if (features == null || scheduled == 0L) return
+                    if (features == null || scheduled == 0L || scheduled > SystemClock.elapsedRealtime()) return
                     captureAt = 0L
                     statusMessage = when {
                         !PersonalSigns.consistent(samples, features) ->
@@ -283,7 +325,7 @@ fun SignToTextScreen(
         }
         try {
             val payload = withContext(Dispatchers.Default) {
-                ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees, requestCameraEpoch)
+                ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees, requestCameraEpoch) { handFraming = it }
             }
             val roundTripMs = System.currentTimeMillis() - started
 
@@ -291,6 +333,7 @@ fun SignToTextScreen(
                 if (!isCurrent()) {
                     return@withContext
                 }
+                if (source == "camera") updateFraming(handFraming)
                 latencyMs = if (payload.latencyMs > 0) payload.latencyMs else roundTripMs
                 when (payload.status) {
                     "predicted" -> {
@@ -676,6 +719,22 @@ fun SignToTextScreen(
                     fontWeight = FontWeight.SemiBold
                 )
             }
+        }
+
+        Row(
+            Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("Camera Framing Guide", color = TextPrimary, modifier = Modifier.weight(1f))
+            Switch(checked = showFramingGuide, onCheckedChange = { showFramingGuide = it })
+        }
+        if (showFramingGuide) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(selected = expectedHands == 1, onClick = { expectedHands = 1 }, label = { Text("One hand") })
+                FilterChip(selected = expectedHands == 2, onClick = { expectedHands = 2 }, label = { Text("Two hands") })
+            }
+            Text(framingLabel, color = if (framingReady) MintPrimary else TextSecondary, fontSize = 14.sp)
         }
 
         // Primary Camera Hero Viewport with subtle wide corner focus frame (room for both hands)

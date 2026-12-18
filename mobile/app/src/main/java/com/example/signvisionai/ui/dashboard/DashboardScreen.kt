@@ -32,7 +32,8 @@ enum class DashboardTab(val title: String, val icon: ImageVector) {
     SIGN_TO_TEXT("Sign-Text", Icons.Default.Videocam),
     TEXT_TO_SIGN("Text-Sign", Icons.Default.PanTool),
     SOS("Emergency", Icons.Default.Warning),
-    SETTINGS("Settings", Icons.Default.Settings);
+    SETTINGS("Settings", Icons.Default.Settings),
+    TOOLS("Accessibility tools", Icons.Default.Apps);
 
     companion object {
         fun fromRouteOrDefault(route: String?): DashboardTab {
@@ -52,6 +53,8 @@ fun DashboardScreen(
     val context = LocalContext.current
     val sessionManager = remember { SessionManager(context) }
     var currentTab by remember { mutableStateOf(DashboardTab.fromRouteOrDefault(initialRoute)) }
+
+    var launchFramingGuide by remember { mutableStateOf(false) }
 
     BackHandler(enabled = currentTab != DashboardTab.HOME) {
         currentTab = DashboardTab.HOME
@@ -93,6 +96,9 @@ fun DashboardScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { currentTab = if (currentTab == DashboardTab.TOOLS) DashboardTab.HOME else DashboardTab.TOOLS }) {
+                            Icon(Icons.Default.Apps, contentDescription = "Accessibility tools", tint = TextMuted)
+                        }
                         IconButton(onClick = { currentTab = DashboardTab.SETTINGS }) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
@@ -186,7 +192,14 @@ fun DashboardScreen(
                     sessionManager = sessionManager,
                     onNavigateToTab = { tab -> currentTab = tab }
                 )
-                DashboardTab.SIGN_TO_TEXT -> SignToTextScreen(sessionManager = sessionManager)
+                DashboardTab.SIGN_TO_TEXT -> SignToTextScreen(
+                    sessionManager = sessionManager,
+                    initialFramingGuide = launchFramingGuide
+                )
+                DashboardTab.TOOLS -> AccessibilityTools(sessionManager) {
+                    launchFramingGuide = true
+                    currentTab = DashboardTab.SIGN_TO_TEXT
+                }
                 DashboardTab.TEXT_TO_SIGN -> TextToSignScreen(sessionManager = sessionManager)
                 DashboardTab.SOS -> SosScreen(
                     sessionManager = sessionManager,

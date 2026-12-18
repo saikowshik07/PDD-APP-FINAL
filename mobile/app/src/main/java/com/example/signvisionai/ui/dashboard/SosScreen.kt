@@ -398,7 +398,7 @@ fun SosScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Emergency SOS",
+                        text = "WHATSAPP EMERGENCY SOS",
                         color = CoralRed,
                         fontWeight = FontWeight.Bold,
                         fontSize = captionFontSize,
@@ -557,7 +557,7 @@ fun SosScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Emergency contacts",
+                    text = "SOS RECIPIENT CONTACTS",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -585,9 +585,9 @@ fun SosScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(24.dp))
+                        .clip(RoundedCornerShape(14.dp))
                         .background(SurfaceSlate)
-                        .border(1.dp, BorderSlate, RoundedCornerShape(24.dp))
+                        .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween

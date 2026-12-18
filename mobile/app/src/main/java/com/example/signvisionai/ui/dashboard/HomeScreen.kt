@@ -18,7 +18,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -28,7 +27,6 @@ import com.example.signvisionai.data.api.AccessibilitySettings
 import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.Translation
 import com.example.signvisionai.data.local.SessionManager
-import com.example.signvisionai.theme.BgInk
 import com.example.signvisionai.theme.BorderSlate
 import com.example.signvisionai.theme.CoralRed
 import com.example.signvisionai.theme.CoralSurface
@@ -96,38 +94,20 @@ fun HomeScreen(
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        // User greeting header
         item {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
-                modifier = Modifier.fillMaxWidth()
-                    .clip(RoundedCornerShape(26.dp))
-                    .background(
-                        Brush.horizontalGradient(
-                            if (isHighContrast) listOf(Color.Black, Color.Black) else listOf(MintTint, BgInk)
-                        )
-                    )
-                    .border(1.dp, BorderSlate, RoundedCornerShape(26.dp))
-                    .padding(horizontal = 18.dp, vertical = 22.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 4.dp)
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = formatRoleLabel(sessionManager.userType),
-                        color = MintPrimary,
-                        fontSize = captionFontSize,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                    Spacer(Modifier.height(5.dp))
-                    Text(
-                        text = "Hello, ${sessionManager.userName ?: "User"}",
-                        color = TextPrimary,
-                        fontSize = headerFontSize,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
                 Box(
                     contentAlignment = Alignment.Center,
-                    modifier = Modifier.size(48.dp).clip(CircleShape).background(MintPrimary)
+                    modifier = Modifier
+                        .size(48.dp)
+                        .clip(CircleShape)
+                        .background(MintPrimary)
                 ) {
                     Text(
                         text = (sessionManager.userName ?: "U").take(1).uppercase(),
@@ -136,16 +116,31 @@ fun HomeScreen(
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
+                Spacer(modifier = Modifier.width(14.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Hello, ${sessionManager.userName ?: "User"}",
+                        color = TextPrimary,
+                        fontSize = headerFontSize,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        text = formatRoleLabel(sessionManager.userType),
+                        color = TextMuted,
+                        fontSize = captionFontSize
+                    )
+                }
             }
         }
 
         // Prominent translation actions
         item {
             Text(
-                text = "Translate",
-                color = TextPrimary,
-                fontSize = sectionFontSize,
-                fontWeight = FontWeight.SemiBold
+                text = "TRANSLATE SIGNS",
+                color = TextMuted,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp
             )
         }
 
@@ -239,10 +234,11 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Recent translations",
-                    color = TextPrimary,
-                    fontSize = sectionFontSize,
-                    fontWeight = FontWeight.SemiBold
+                    text = "RECENT TRANSLATIONS",
+                    color = TextMuted,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.sp
                 )
                 if (isLoadingHistory) {
                     CircularProgressIndicator(
@@ -346,10 +342,10 @@ private fun PrimaryActionCard(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 96.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .heightIn(min = 84.dp)
+            .clip(RoundedCornerShape(16.dp))
             .background(cardBg)
-            .border(1.dp, BorderSlate, RoundedCornerShape(22.dp))
+            .border(1.dp, BorderSlate, RoundedCornerShape(16.dp))
             .clickable { onClick() }
             .padding(16.dp),
         verticalAlignment = Alignment.CenterVertically

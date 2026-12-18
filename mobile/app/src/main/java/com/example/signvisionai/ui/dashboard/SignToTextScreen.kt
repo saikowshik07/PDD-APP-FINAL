@@ -486,7 +486,6 @@ fun SignToTextScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Sign to Text", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         // Segmented ISL / ASL language selector with strong active fill
         Row(
             modifier = Modifier

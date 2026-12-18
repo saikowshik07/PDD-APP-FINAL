@@ -2,10 +2,7 @@ package com.example.signvisionai.ui.dashboard
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -17,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -26,17 +22,15 @@ import com.example.signvisionai.theme.BgInk
 import com.example.signvisionai.theme.BorderSlate
 import com.example.signvisionai.theme.CoralRed
 import com.example.signvisionai.theme.MintPrimary
-import com.example.signvisionai.theme.MintTint
-import com.example.signvisionai.theme.CoralSurface
 import com.example.signvisionai.theme.SurfaceSlate
 import com.example.signvisionai.theme.TextMuted
 import com.example.signvisionai.theme.TextPrimary
-import com.example.signvisionai.R
+import com.example.signvisionai.ui.components.SignVisionMark
 
 enum class DashboardTab(val title: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
-    SIGN_TO_TEXT("Sign to Text", Icons.Default.Videocam),
-    TEXT_TO_SIGN("Text to Sign", Icons.Default.PanTool),
+    SIGN_TO_TEXT("Sign-Text", Icons.Default.Videocam),
+    TEXT_TO_SIGN("Text-Sign", Icons.Default.PanTool),
     SOS("Emergency", Icons.Default.Warning),
     SETTINGS("Settings", Icons.Default.Settings);
 
@@ -79,9 +73,9 @@ fun DashboardScreen(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(50.dp))
+                            SignVisionMark(modifier = Modifier.size(26.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "SignVision ",
@@ -125,14 +119,16 @@ fun DashboardScreen(
         bottomBar = {
             Surface(
                 color = navBgColor,
-                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
-                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
             ) {
                 Column {
+                    HorizontalDivider(thickness = 1.dp, color = BorderSlate)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(72.dp),
+                            .height(64.dp),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -154,22 +150,15 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .selectable(selected = isSelected, role = Role.Tab, onClick = { currentTab = tab })
+                                    .clickable { currentTab = tab }
                                     .padding(vertical = 4.dp)
                             ) {
-                                Box(
-                                    modifier = Modifier.size(width = 52.dp, height = 30.dp).background(
-                                        color = when {
-                                            !isSelected -> Color.Transparent
-                                            tab == DashboardTab.SOS -> CoralSurface
-                                            else -> MintTint
-                                        },
-                                        shape = RoundedCornerShape(14.dp)
-                                    ),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
-                                }
+                                Icon(
+                                    imageVector = tab.icon,
+                                    contentDescription = tab.title,
+                                    tint = tint,
+                                    modifier = Modifier.size(22.dp)
+                                )
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = tab.title,

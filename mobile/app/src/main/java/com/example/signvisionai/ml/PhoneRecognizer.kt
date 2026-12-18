@@ -40,6 +40,18 @@ internal class PhoneRecognizer(context: Context) {
     fun predict(language: String, frame: Bitmap, rotationDegrees: Int, stream: Long? = null): PredictResponse {
         val start = android.os.SystemClock.elapsedRealtime()
         val model = models[language.lowercase()] ?: return PredictResponse("unsupported")
+        val vector = handFeatures(frame, rotationDegrees, stream) ?: return PredictResponse("no_hand")
+        val scores = model.scores(vector)
+        val best = scores.indices.maxBy { scores[it] }
+        val accepted = scores[best] >= 0.65
+        return PredictResponse(if (accepted) "predicted" else "low_confidence",
+            model.labels[best].takeIf { accepted }, scores[best], accepted, language,
+            android.os.SystemClock.elapsedRealtime()-start)
+    }
+
+    @Synchronized
+    fun handFeatures(frame: Bitmap, rotationDegrees: Int, stream: Long? = null): DoubleArray? {
+        val start = android.os.SystemClock.elapsedRealtime()
         val scale = minOf(1f, 640f / maxOf(frame.width, frame.height))
         val matrix = Matrix().apply {
             postRotate(rotationDegrees.toFloat())
@@ -65,7 +77,7 @@ internal class PhoneRecognizer(context: Context) {
             } finally {
                 image.close()
             }
-            if (hands.isEmpty()) return PredictResponse("no_hand")
+            if (hands.isEmpty()) return null
             val ratio = bitmap.height.toDouble()/bitmap.width
             val vector = DoubleArray(129)
             var maxScale = 1e-5
@@ -87,12 +99,7 @@ internal class PhoneRecognizer(context: Context) {
                 vector[127] = (hands[1][0].y()-hands[0][0].y())*ratio/maxScale
             }
             vector[128] = hands.size.toDouble()
-            val scores = model.scores(vector)
-            val best = scores.indices.maxBy { scores[it] }
-            val accepted = scores[best] >= 0.65
-            return PredictResponse(if (accepted) "predicted" else "low_confidence",
-                model.labels[best].takeIf { accepted }, scores[best], accepted, language,
-                android.os.SystemClock.elapsedRealtime()-start)
+            return vector
         } finally {
             if (frame !== bitmap) bitmap.recycle()
         }

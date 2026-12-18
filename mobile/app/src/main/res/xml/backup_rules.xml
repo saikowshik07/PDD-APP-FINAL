@@ -10,4 +10,5 @@
    <include domain="sharedpref" path="."/>
    <exclude domain="sharedpref" path="device.xml"/>
 -->
+    <exclude domain="sharedpref" path="personal_signs_v1.xml"/>
 </full-backup-content>

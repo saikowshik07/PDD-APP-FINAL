@@ -6,6 +6,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.speech.tts.TextToSpeech
+import android.os.SystemClock
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -55,6 +56,9 @@ import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.TranslationRequest
 import com.example.signvisionai.data.local.SessionManager
 import com.example.signvisionai.ml.PredictionStabilizer
+import com.example.signvisionai.ml.PersonalSign
+import com.example.signvisionai.ml.PersonalSigns
+import com.example.signvisionai.ml.PersonalSignStore
 import com.example.signvisionai.theme.BgInk
 import com.example.signvisionai.theme.BorderSlate
 import com.example.signvisionai.theme.CoralRed
@@ -70,6 +74,7 @@ import com.example.signvisionai.theme.TextPrimary
 import com.example.signvisionai.theme.TextSecondary
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.util.Locale
@@ -120,6 +125,32 @@ fun SignToTextScreen(
     val isRequestInFlight = remember { AtomicBoolean(false) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
     val photoStabilizer = remember { PredictionStabilizer(requiredConsistentFrames = 1, minConfidence = 0.65) }
+
+    val personalSignStore = remember(context) { PersonalSignStore(context) }
+    var personalSigns by remember(personalSignStore) { mutableStateOf(personalSignStore.load()) }
+    var personalMode by remember { mutableStateOf(false) }
+    var teaching by remember { mutableStateOf(false) }
+    var phrase by remember { mutableStateOf("") }
+    var samples by remember { mutableStateOf(emptyList<DoubleArray>()) }
+    var captureAt by remember { mutableLongStateOf(0L) }
+    var matchedPhrase by remember { mutableStateOf("") }
+    var deletePhrase by remember { mutableStateOf<String?>(null) }
+    val personalStabilizer = remember { PredictionStabilizer() }
+
+    LaunchedEffect(captureAt) {
+        if (captureAt != 0L) {
+            val scheduled = captureAt
+            delay((scheduled + 2_500L - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
+            if (captureAt == scheduled) {
+                captureAt = 0L
+                statusMessage = "No sample captured. Keep your hand fully in view and try again."
+            }
+        }
+    }
+    LaunchedEffect(isCameraRunning, useFrontCamera, personalMode) {
+        captureAt = 0L
+        personalStabilizer.reset()
+    }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -202,6 +233,54 @@ fun SignToTextScreen(
         val activeStabilizer = if (source == "upload") photoStabilizer else stabilizer
         fun isCurrent() = requestEpoch == languageEpoch.get() &&
             (requestCameraEpoch == null || requestCameraEpoch == cameraEpoch.get())
+        if (personalMode) {
+            if (source != "camera" || (teaching && captureAt == 0L)) return
+            val scheduled = captureAt
+            if (scheduled > SystemClock.elapsedRealtime()) return
+            try {
+                val features = withContext(Dispatchers.Default) {
+                    ApiClient.phoneRecognizer(sessionManager).handFeatures(frame, rotationDegrees, requestCameraEpoch)
+                }
+                if (!isCurrent() || !personalMode || captureAt != scheduled) return
+                if (teaching) {
+                    if (features == null || scheduled == 0L) return
+                    captureAt = 0L
+                    statusMessage = when {
+                        !PersonalSigns.consistent(samples, features) ->
+                            "That looked different. Repeat the same handshape."
+                        PersonalSigns.tooSimilar(personalSigns, features) ->
+                            "This is too similar to a saved sign. Try a different handshape."
+                        else -> {
+                            samples = samples + listOf(features)
+                            if (samples.size == PersonalSigns.SAMPLE_COUNT) "Samples ready. Save your sign."
+                            else "Sample saved. Relax your hand, then make the same sign again."
+                        }
+                    }
+                } else {
+                    val match = features?.let { PersonalSigns.match(personalSigns, it) }
+                    val confirmed = personalStabilizer.onPrediction(
+                        match, if (match == null) 0.0 else 1.0, match != null, handPresent = features != null
+                    )
+                    confirmed.acceptedToken?.let { matchedPhrase = it }
+                    statusMessage = when {
+                        personalSigns.isEmpty() -> "Teach your first personal sign."
+                        features == null -> "Show a saved handshape."
+                        confirmed.candidateLabel != null -> "Personal sign recognized."
+                        match != null -> "Hold the gesture steady."
+                        else -> "No saved sign matches this handshape."
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                android.util.Log.e("SignToText", "Personal sign tracking failed", error)
+                if (isCurrent()) {
+                    captureAt = 0L
+                    statusMessage = "Could not track your hand. Restart the camera and try again."
+                }
+            }
+            return
+        }
         try {
             val payload = withContext(Dispatchers.Default) {
                 ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees, requestCameraEpoch)
@@ -479,6 +558,24 @@ fun SignToTextScreen(
         }
     }
 
+    deletePhrase?.let { savedPhrase ->
+        AlertDialog(
+            onDismissRequest = { deletePhrase = null },
+            title = { Text("Delete personal sign?") },
+            text = { Text(savedPhrase) },
+            confirmButton = {
+                TextButton(onClick = {
+                    personalSigns = personalSigns.filterNot { it.phrase == savedPhrase }
+                    personalSignStore.save(personalSigns)
+                    personalStabilizer.reset()
+                    if (matchedPhrase == savedPhrase) matchedPhrase = ""
+                    deletePhrase = null
+                }) { Text("Delete") }
+            },
+            dismissButton = { TextButton(onClick = { deletePhrase = null }) { Text("Keep") } }
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -486,60 +583,100 @@ fun SignToTextScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Segmented ISL / ASL language selector with strong active fill
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
-                .padding(4.dp),
-            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        OutlinedButton(
+            onClick = {
+                languageEpoch.incrementAndGet()
+                personalMode = !personalMode
+                teaching = false
+                samples = emptyList()
+                captureAt = 0L
+                matchedPhrase = ""
+                isErrorStatus = false
+                stabilizer.reset()
+                statusMessage = if (personalMode) "Start the camera to use Personal Signs." else "Show an alphabet handshape."
+            },
+            modifier = Modifier.fillMaxWidth()
         ) {
-            listOf("ISL", "ASL").forEach { lang ->
-                val selected = selectedLanguage == lang
-                Button(
-                    onClick = {
-                        if (selectedLanguage != lang) {
-                            languageEpoch.incrementAndGet()
-                            selectedLanguage = lang
-                            stabilizer.reset()
-                            photoStabilizer.reset()
-                            consistencyText = "0/3"
-                            currentPrediction = "--"
-                            confidenceScore = 0.0
-                            isErrorStatus = false
-                            statusMessage = "Switched to $lang recognition"
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = if (selected) MintPrimary else Color.Transparent,
-                        contentColor = if (selected) OnMintInk else TextSecondary
-                    ),
-                    elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .height(44.dp)
-                ) {
-                    Text(
-                        text = lang,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp
-                    )
-                }
-            }
+            Text(if (personalMode) "Back to alphabet recognition" else "Personal Signs")
         }
 
-        Text(
-            text = if (selectedLanguage == "ASL") {
-                "Show an ASL alphabet handshape. The current model supports A–I and K–Y."
+        if (!personalMode) {
+            // Segmented ISL / ASL language selector with strong active fill
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cardBg)
+                    .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                listOf("ISL", "ASL").forEach { lang ->
+                    val selected = selectedLanguage == lang
+                    Button(
+                        onClick = {
+                            if (selectedLanguage != lang) {
+                                languageEpoch.incrementAndGet()
+                                selectedLanguage = lang
+                                stabilizer.reset()
+                                photoStabilizer.reset()
+                                consistencyText = "0/3"
+                                currentPrediction = "--"
+                                confidenceScore = 0.0
+                                isErrorStatus = false
+                                statusMessage = "Switched to $lang recognition"
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (selected) MintPrimary else Color.Transparent,
+                            contentColor = if (selected) OnMintInk else TextSecondary
+                        ),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp),
+                        shape = RoundedCornerShape(9.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                    ) {
+                        Text(
+                            text = lang,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    }
+                }
+            }
+
+            Text(
+                text = if (selectedLanguage == "ASL") {
+                    "Show an ASL alphabet handshape. The current model supports A–I and K–Y."
+                } else {
+                    "Show an ISL alphabet handshape. Keep both hands in view for two-handed letters."
+                },
+                color = TextMuted,
+                fontSize = 12.sp
+            )
+
+        }
+
+        if (personalMode) {
+            if (teaching) {
+                OutlinedTextField(
+                    value = phrase,
+                    onValueChange = { phrase = it.take(PersonalSigns.MAX_PHRASE_LENGTH) },
+                    singleLine = true,
+                    label = { Text("Phrase to display") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text("Teach one handshape with three samples. Use the same hand or hands each time.", color = TextSecondary)
             } else {
-                "Show an ISL alphabet handshape. Keep both hands in view for two-handed letters."
-            },
-            color = TextMuted,
-            fontSize = 12.sp
-        )
+                Text(
+                    text = matchedPhrase.ifBlank { "Your recognized phrase appears here." },
+                    color = if (matchedPhrase.isBlank()) TextSecondary else MintPrimary,
+                    fontSize = if (matchedPhrase.isBlank()) 15.sp else 29.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
 
         // Primary Camera Hero Viewport with subtle wide corner focus frame (room for both hands)
         Box(
@@ -707,7 +844,7 @@ fun SignToTextScreen(
                         isErrorStatus = false
                         isCameraRunning = true
                         previewStatus = "Starting..."
-                        statusMessage = "Camera starting for $selectedLanguage..."
+                        statusMessage = if (personalMode) "Starting camera for Personal Signs…" else "Camera starting for $selectedLanguage..."
                     } else {
                         permissionLauncher.launch(Manifest.permission.CAMERA)
                     }
@@ -736,6 +873,7 @@ fun SignToTextScreen(
 
             OutlinedButton(
                 onClick = { imagePickerLauncher.launch("image/*") },
+                enabled = !personalMode,
                 border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = cardBg,
@@ -779,142 +917,202 @@ fun SignToTextScreen(
             }
         }
 
-        // High-contrast prediction readout strip
-        Row(
-            horizontalArrangement = Arrangement.SpaceBetween,
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
-                .padding(horizontal = 16.dp, vertical = 12.dp)
-        ) {
-            MetricColumn("SIGN", currentPrediction, MintPrimary, scoreFontSize)
-            MetricColumn(
-                "CONFIDENCE",
-                if (confidenceScore > 0.0) "${String.format(Locale.US, "%.0f", confidenceScore)}%" else "--",
-                TextPrimary,
-                scoreFontSize
-            )
-            MetricColumn(
-                "LATENCY",
-                if (latencyMs > 0) "${latencyMs} ms" else "--",
-                SecondaryBlue,
-                scoreFontSize
-            )
-            MetricColumn("STABLE", consistencyText, TextSecondary, scoreFontSize)
-        }
-
-        // Legible at-a-glance Transcript card
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
-                .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
-                .padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Text(
-                text = "TRANSCRIPT",
-                color = TextMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 1.sp
-            )
+        if (personalMode) {
+            if (teaching) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                        onClick = {
+                            captureAt = SystemClock.elapsedRealtime() + 2_000L
+                            statusMessage = "Hold your sign in view. Capturing in two seconds…"
+                        },
+                        enabled = isCameraRunning && captureAt == 0L && samples.size < PersonalSigns.SAMPLE_COUNT
+                    ) { Text("Capture ${(samples.size + 1).coerceAtMost(PersonalSigns.SAMPLE_COUNT)} of ${PersonalSigns.SAMPLE_COUNT}") }
+                    TextButton(onClick = {
+                        languageEpoch.incrementAndGet()
+                        captureAt = 0L
+                        teaching = false
+                        statusMessage = "Show a saved handshape."
+                    }) { Text("Cancel") }
+                }
+                if (samples.size == PersonalSigns.SAMPLE_COUNT) {
+                    Button(
+                        onClick = {
+                            val clean = phrase.trim()
+                            if (personalSigns.any { it.phrase.equals(clean, ignoreCase = true) }) {
+                                statusMessage = "That phrase already exists. Choose a different phrase."
+                            } else {
+                                personalSigns = personalSigns + PersonalSign(clean, samples.toList())
+                                personalSignStore.save(personalSigns)
+                                languageEpoch.incrementAndGet()
+                                personalStabilizer.reset()
+                                teaching = false
+                                statusMessage = "Sign saved. Show it again to display your phrase."
+                            }
+                        },
+                        enabled = phrase.isNotBlank()
+                    ) { Text("Save personal sign") }
+                }
+            } else {
+                Button(
+                    onClick = {
+                        languageEpoch.incrementAndGet()
+                        samples = emptyList()
+                        phrase = ""
+                        matchedPhrase = ""
+                        teaching = true
+                        statusMessage = "Start the camera, enter a phrase, and capture your handshape."
+                    },
+                    enabled = personalSigns.size < PersonalSigns.MAX_SIGNS
+                ) { Text("Teach a sign") }
+                personalSigns.forEach { sign ->
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(sign.phrase, color = TextPrimary, modifier = Modifier.weight(1f))
+                        TextButton(onClick = { deletePhrase = sign.phrase }) { Text("Delete") }
+                    }
+                }
+            }
+        } else {
+            // High-contrast prediction readout strip
             Row(
+                horizontalArrangement = Arrangement.SpaceBetween,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(BgInk)
-                    .border(1.dp, BorderSlate, RoundedCornerShape(10.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(cardBg)
+                    .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+            ) {
+                MetricColumn("SIGN", currentPrediction, MintPrimary, scoreFontSize)
+                MetricColumn(
+                    "CONFIDENCE",
+                    if (confidenceScore > 0.0) "${String.format(Locale.US, "%.0f", confidenceScore)}%" else "--",
+                    TextPrimary,
+                    scoreFontSize
+                )
+                MetricColumn(
+                    "LATENCY",
+                    if (latencyMs > 0) "${latencyMs} ms" else "--",
+                    SecondaryBlue,
+                    scoreFontSize
+                )
+                MetricColumn("STABLE", consistencyText, TextSecondary, scoreFontSize)
+            }
+
+            // Legible at-a-glance Transcript card
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(cardBg)
+                    .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
+                    .padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = if (transcript.isEmpty()) "Waiting for consistent signs..." else transcript,
-                    color = if (transcript.isEmpty()) TextMuted else TextPrimary,
-                    fontSize = transcriptFontSize,
+                    text = "TRANSCRIPT",
+                    color = TextMuted,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
-                    modifier = Modifier.weight(1f)
+                    letterSpacing = 1.sp
                 )
-                IconButton(
-                    onClick = {
-                        if (isTtsReady && transcript.isNotBlank()) {
-                            tts?.speak(transcript, TextToSpeech.QUEUE_FLUSH, null, null)
-                        }
-                    },
-                    enabled = transcript.isNotBlank()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(BgInk)
+                        .border(1.dp, BorderSlate, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        Icons.Default.PlayArrow,
-                        contentDescription = "Speak transcript",
-                        tint = if (transcript.isNotBlank()) MintPrimary else TextMuted
+                    Text(
+                        text = if (transcript.isEmpty()) "Waiting for consistent signs..." else transcript,
+                        color = if (transcript.isEmpty()) TextMuted else TextPrimary,
+                        fontSize = transcriptFontSize,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.weight(1f)
+                    )
+                    IconButton(
+                        onClick = {
+                            if (isTtsReady && transcript.isNotBlank()) {
+                                tts?.speak(transcript, TextToSpeech.QUEUE_FLUSH, null, null)
+                            }
+                        },
+                        enabled = transcript.isNotBlank()
+                    ) {
+                        Icon(
+                            Icons.Default.PlayArrow,
+                            contentDescription = "Speak transcript",
+                            tint = if (transcript.isNotBlank()) MintPrimary else TextMuted
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = { transcript += " " },
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceElevated, contentColor = TextPrimary),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Text("Space", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = { if (transcript.isNotEmpty()) transcript = transcript.dropLast(1) },
+                        border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceElevated, contentColor = TextPrimary),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Text("Backspace", fontSize = 12.sp)
+                    }
+                    OutlinedButton(
+                        onClick = {
+                            transcript = ""
+                            stabilizer.reset()
+                            photoStabilizer.reset()
+                            consistencyText = "0/3"
+                        },
+                        border = androidx.compose.foundation.BorderStroke(1.dp, CoralRed.copy(alpha = 0.6f)),
+                        colors = ButtonDefaults.outlinedButtonColors(containerColor = CoralSurface, contentColor = CoralRed),
+                        modifier = Modifier.weight(1f).height(44.dp)
+                    ) {
+                        Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+
+            if (BuildConfig.DEBUG) {
+                TextButton(onClick = { showDemoSimulator = !showDemoSimulator }) {
+                    Text(
+                        text = if (showDemoSimulator) "Hide Offline Demo Simulator" else "Show Offline Demo Simulator (Debug Only)",
+                        color = TextMuted,
+                        fontSize = 12.sp
                     )
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(
-                    onClick = { transcript += " " },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceElevated, contentColor = TextPrimary),
-                    modifier = Modifier.weight(1f).height(44.dp)
-                ) {
-                    Text("Space", fontSize = 12.sp)
-                }
-                OutlinedButton(
-                    onClick = { if (transcript.isNotEmpty()) transcript = transcript.dropLast(1) },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceElevated, contentColor = TextPrimary),
-                    modifier = Modifier.weight(1f).height(44.dp)
-                ) {
-                    Text("Backspace", fontSize = 12.sp)
-                }
-                OutlinedButton(
-                    onClick = {
-                        transcript = ""
-                        stabilizer.reset()
-                        photoStabilizer.reset()
-                        consistencyText = "0/3"
-                    },
-                    border = androidx.compose.foundation.BorderStroke(1.dp, CoralRed.copy(alpha = 0.6f)),
-                    colors = ButtonDefaults.outlinedButtonColors(containerColor = CoralSurface, contentColor = CoralRed),
-                    modifier = Modifier.weight(1f).height(44.dp)
-                ) {
-                    Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
-            }
-        }
-
-        if (BuildConfig.DEBUG) {
-            TextButton(onClick = { showDemoSimulator = !showDemoSimulator }) {
-                Text(
-                    text = if (showDemoSimulator) "Hide Offline Demo Simulator" else "Show Offline Demo Simulator (Debug Only)",
-                    color = TextMuted,
-                    fontSize = 12.sp
-                )
-            }
-            if (showDemoSimulator) {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("Hello", "Thank You", "Help").forEach { demo ->
-                        Button(
-                            onClick = {
-                                currentPrediction = demo
-                                confidenceScore = 96.5
-                                isErrorStatus = false
-                                statusMessage = "Simulated demo output (not model inference)"
-                                transcript = PredictionStabilizer.appendTokenToTranscript(transcript, demo)
-                            },
-                            colors = ButtonDefaults.buttonColors(containerColor = cardBg, contentColor = TextPrimary),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(demo, fontSize = 11.sp)
+                if (showDemoSimulator) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Hello", "Thank You", "Help").forEach { demo ->
+                            Button(
+                                onClick = {
+                                    currentPrediction = demo
+                                    confidenceScore = 96.5
+                                    isErrorStatus = false
+                                    statusMessage = "Simulated demo output (not model inference)"
+                                    transcript = PredictionStabilizer.appendTokenToTranscript(transcript, demo)
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = cardBg, contentColor = TextPrimary),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Text(demo, fontSize = 11.sp)
+                            }
                         }
                     }
                 }
             }
         }
+
     }
 }
 

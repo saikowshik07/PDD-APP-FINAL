@@ -3,18 +3,18 @@ package com.example.signvisionai.theme
 import androidx.compose.ui.graphics.Color
 
 // SignVision AI High-Contrast Design System
-val BgInk = Color(0xFF091322)
-val SurfaceSlate = Color(0xFF112238)
-val SurfaceElevated = Color(0xFF192E46)
-val BorderSlate = Color(0xFF334B65)
-val DividerSlate = Color(0xFF233A52)
+val BgInk = Color(0xFF14112B)
+val SurfaceSlate = Color(0xFF201B3B)
+val SurfaceElevated = Color(0xFF2C254B)
+val BorderSlate = Color(0xFF55496F)
+val DividerSlate = Color(0xFF382D54)
 
-val MintPrimary = Color(0xFF8DF4CB)
-val OnMintInk = Color(0xFF06131D)
-val MintTint = Color(0xFF133B3F)
-val MintMuted = Color(0xFF99F6E4)
+val MintPrimary = Color(0xFFD1F787)
+val OnMintInk = Color(0xFF182218)
+val MintTint = Color(0xFF303D2E)
+val MintMuted = Color(0xFFE5FFBB)
 
-val SecondaryBlue = Color(0xFFA2D7FF)
+val SecondaryBlue = Color(0xFFC6B4FF)
 val CoralRed = Color(0xFFFF5A67)
 val CoralSurface = Color(0xFF2A1219)
 val AmberNotice = Color(0xFFFBBF24)

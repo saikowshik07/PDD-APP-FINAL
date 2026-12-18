@@ -93,7 +93,7 @@ fun SettingsScreen(
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "EMERGENCY SOS CONTACT",
+            text = "Emergency contact",
             color = TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -103,9 +103,9 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(16.dp))
+                .border(1.dp, BorderSlate, RoundedCornerShape(24.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
@@ -224,7 +224,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "ACCESSIBILITY & DISPLAY",
+            text = "Accessibility and display",
             color = TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -234,9 +234,9 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(16.dp))
+                .border(1.dp, BorderSlate, RoundedCornerShape(24.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
@@ -324,7 +324,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "BACKEND & CONNECTIVITY",
+            text = "Connection",
             color = TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -334,9 +334,9 @@ fun SettingsScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(24.dp))
                 .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(16.dp))
+                .border(1.dp, BorderSlate, RoundedCornerShape(24.dp))
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {

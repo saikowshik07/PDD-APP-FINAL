@@ -7,15 +7,27 @@ import com.example.signvisionai.data.api.*
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
 import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
+import com.google.mediapipe.tasks.vision.core.RunningMode
 import kotlin.math.sqrt
 
 internal class PhoneRecognizer(context: Context) {
     private val models = listOf("asl", "isl").associateWith { language ->
         SignClassifier.load(context.assets.open("$language.bin"), language == "asl")
     }
-    private val detector = HandLandmarker.createFromOptions(context,
-        HandLandmarker.HandLandmarkerOptions.builder().setNumHands(2)
-            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build()).build())
+    private val appContext = context.applicationContext
+    private val photoDetector by lazy { createDetector(RunningMode.IMAGE) }
+    private var videoDetector: HandLandmarker? = null
+    private var videoStream: Long? = null
+    private var lastVideoTimestamp = 0L
+
+    private fun createDetector(mode: RunningMode) = HandLandmarker.createFromOptions(
+        appContext,
+        HandLandmarker.HandLandmarkerOptions.builder()
+            .setNumHands(2)
+            .setRunningMode(mode)
+            .setBaseOptions(BaseOptions.builder().setModelAssetPath("hand_landmarker.task").build())
+            .build()
+    )
 
     fun status(): ModelStatusResponse {
         val info = models.mapValues { (lang, model) ->
@@ -25,7 +37,7 @@ internal class PhoneRecognizer(context: Context) {
     }
 
     @Synchronized
-    fun predict(language: String, frame: Bitmap, rotationDegrees: Int): PredictResponse {
+    fun predict(language: String, frame: Bitmap, rotationDegrees: Int, stream: Long? = null): PredictResponse {
         val start = android.os.SystemClock.elapsedRealtime()
         val model = models[language.lowercase()] ?: return PredictResponse("unsupported")
         val scale = minOf(1f, 640f / maxOf(frame.width, frame.height))
@@ -36,8 +48,23 @@ internal class PhoneRecognizer(context: Context) {
         val bitmap = Bitmap.createBitmap(frame, 0, 0, frame.width, frame.height, matrix, true)
         try {
             val image = BitmapImageBuilder(bitmap).build()
-            val hands = try { detector.detect(image).landmarks().sortedBy { it.first().x() } }
-                        finally { image.close() }
+            val hands = try {
+                val result = if (stream == null) {
+                    photoDetector.detect(image)
+                } else {
+                    if (videoDetector == null || videoStream != stream) {
+                        videoDetector?.close()
+                        videoDetector = null
+                        videoDetector = createDetector(RunningMode.VIDEO)
+                        videoStream = stream
+                    }
+                    lastVideoTimestamp = maxOf(start, lastVideoTimestamp + 1L)
+                    checkNotNull(videoDetector).detectForVideo(image, lastVideoTimestamp)
+                }
+                result.landmarks().sortedBy { it.first().x() }
+            } finally {
+                image.close()
+            }
             if (hands.isEmpty()) return PredictResponse("no_hand")
             val ratio = bitmap.height.toDouble()/bitmap.width
             val vector = DoubleArray(129)

@@ -2,6 +2,7 @@ package com.example.signvisionai.ui.dashboard
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.semantics.Role
@@ -16,6 +17,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -29,7 +31,7 @@ import com.example.signvisionai.theme.CoralSurface
 import com.example.signvisionai.theme.SurfaceSlate
 import com.example.signvisionai.theme.TextMuted
 import com.example.signvisionai.theme.TextPrimary
-import com.example.signvisionai.ui.components.SignVisionMark
+import com.example.signvisionai.R
 
 enum class DashboardTab(val title: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
@@ -77,9 +79,9 @@ fun DashboardScreen(
                     title = {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
                         ) {
-                            SignVisionMark(modifier = Modifier.size(26.dp))
+                            Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(50.dp))
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
                                     text = "SignVision ",
@@ -123,12 +125,10 @@ fun DashboardScreen(
         bottomBar = {
             Surface(
                 color = navBgColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
+                shape = RoundedCornerShape(topStart = 26.dp, topEnd = 26.dp),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 8.dp)
             ) {
                 Column {
-                    HorizontalDivider(thickness = 1.dp, color = BorderSlate)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()

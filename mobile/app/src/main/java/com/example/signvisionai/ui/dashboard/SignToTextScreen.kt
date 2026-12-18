@@ -13,6 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
 import androidx.camera.core.Preview
+import androidx.camera.core.UseCaseGroup
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
 import androidx.compose.foundation.Canvas
@@ -203,7 +204,7 @@ fun SignToTextScreen(
             (requestCameraEpoch == null || requestCameraEpoch == cameraEpoch.get())
         try {
             val payload = withContext(Dispatchers.Default) {
-                ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees)
+                ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees, requestCameraEpoch)
             }
             val roundTripMs = System.currentTimeMillis() - started
 
@@ -369,7 +370,11 @@ fun SignToTextScreen(
                                     }
                                     val rotationDegrees = imageProxy.imageInfo.rotationDegrees
                                     val frame = try {
-                                        imageProxy.toBitmap()
+                                        val fullFrame = imageProxy.toBitmap()
+                                        val crop = imageProxy.cropRect
+                                        Bitmap.createBitmap(fullFrame, crop.left, crop.top, crop.width(), crop.height()).also {
+                                            if (it !== fullFrame) fullFrame.recycle()
+                                        }
                                     } catch (error: Exception) {
                                         android.util.Log.e("SignToText", "Could not read camera frame", error)
                                         isRequestInFlight.set(false)
@@ -408,12 +413,14 @@ fun SignToTextScreen(
                         }
 
                     cameraProvider.unbindAll()
-                    cameraProvider.bindToLifecycle(
-                        lifecycleOwner,
-                        selector,
-                        preview,
-                        analyzer
-                    )
+                    val viewPort = pv.viewPort
+                    if (viewPort != null) {
+                        val useCases = UseCaseGroup.Builder().setViewPort(viewPort)
+                            .addUseCase(preview).addUseCase(analyzer).build()
+                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, useCases)
+                    } else {
+                        cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analyzer)
+                    }
                     previewStatus = "Bound"
                 } catch (e: Exception) {
                     previewStatus = "Bind failed"
@@ -479,6 +486,7 @@ fun SignToTextScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
+        Text("Sign to Text", color = TextPrimary, fontSize = 28.sp, fontWeight = FontWeight.Bold)
         // Segmented ISL / ASL language selector with strong active fill
         Row(
             modifier = Modifier
@@ -557,7 +565,7 @@ fun SignToTextScreen(
                                 ViewGroup.LayoutParams.MATCH_PARENT
                             )
                             implementationMode = PreviewView.ImplementationMode.COMPATIBLE
-                            scaleType = PreviewView.ScaleType.FILL_CENTER
+                            scaleType = PreviewView.ScaleType.FIT_CENTER
                         }.also { pv ->
                             previewViewRef = pv
                         }

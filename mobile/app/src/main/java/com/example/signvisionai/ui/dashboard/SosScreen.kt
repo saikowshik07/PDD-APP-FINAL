@@ -154,7 +154,10 @@ fun SosScreen(
         loadContacts()
     }
 
+    var gettingLocation by remember { mutableStateOf(false) }
+
     fun launchWhatsAppSos() {
+        if (gettingLocation) return
         val primary = SosHelper.selectPrimaryEmergencyContact(contactList) ?: localSettingsContactIfValid()
         val validPhone = SosHelper.normalizeE164Phone(primary?.phone)
         if (primary == null || validPhone == null) {
@@ -167,46 +170,57 @@ fun SosScreen(
             return
         }
 
-        val locationUrl = if (includeLocationOptIn) SosHelper.resolveOptInLocationUrl(context) else null
-        val locationNote = if (includeLocationOptIn && locationUrl == null) {
-            " Location unavailable — WhatsApp opened without location link."
-        } else {
-            ""
-        }
-
-        val draft = SosHelper.buildSosMessage(
-            isTestMode = isTestMode,
-            includeLocationLink = includeLocationOptIn,
-            locationUrl = locationUrl
-        )
-        lastRecipientName = primary.name
-        lastRecipientPhone = validPhone
-        lastDraftMessage = draft
-
-        when (val result = SosHelper.openWhatsAppChat(context, validPhone, draft)) {
-            is SosHelper.WhatsAppLaunchResult.Opened -> {
-                showFallbackActions = false
-                sosStatusMessage = "${SosHelper.WHATSAPP_OPENED_STATUS}$locationNote"
-                if (isTtsReady && sessionManager.voiceAssistant && !isTestMode) {
-                    tts?.speak("WhatsApp opened for emergency contact.", TextToSpeech.QUEUE_FLUSH, null, null)
+        val includeLocation = includeLocationOptIn
+        val testMode = isTestMode
+        gettingLocation = true
+        if (includeLocation) sosStatusMessage = "Getting your current location…"
+        scope.launch {
+            try {
+                val location = if (includeLocation) SosHelper.resolveOptInLocation(context) else null
+                val locationUrl = location?.url
+                val locationNote = when {
+                    location != null -> " Location estimate: ±${location.accuracyMeters} m."
+                    includeLocation -> " Location unavailable. The draft has no map link."
+                    else -> ""
                 }
-                scope.launch {
-                    try {
-                        val api = ApiClient.getApiService(sessionManager)
-                        api.sendEmergencySos(
-                            SosRequest(
-                                phraseUsed = draft,
-                                location = locationUrl
-                            )
-                        )
-                    } catch (_: Exception) {
-                        // Best-effort log; never blocks WhatsApp handoff
+
+                val draft = SosHelper.buildSosMessage(
+                    isTestMode = testMode,
+                    includeLocationLink = includeLocation,
+                    locationUrl = locationUrl
+                ) + if (location != null) "\nLocation accuracy: about ${location.accuracyMeters} m" else ""
+                lastRecipientName = primary.name
+                lastRecipientPhone = validPhone
+                lastDraftMessage = draft
+
+                when (val result = SosHelper.openWhatsAppChat(context, validPhone, draft)) {
+                    is SosHelper.WhatsAppLaunchResult.Opened -> {
+                        showFallbackActions = false
+                        sosStatusMessage = "${SosHelper.WHATSAPP_OPENED_STATUS}$locationNote"
+                        if (isTtsReady && sessionManager.voiceAssistant && !isTestMode) {
+                            tts?.speak("WhatsApp opened for emergency contact.", TextToSpeech.QUEUE_FLUSH, null, null)
+                        }
+                        scope.launch {
+                            try {
+                                val api = ApiClient.getApiService(sessionManager)
+                                api.sendEmergencySos(
+                                    SosRequest(
+                                        phraseUsed = draft,
+                                        location = locationUrl
+                                    )
+                                )
+                            } catch (_: Exception) {
+                                // Best-effort log; never blocks WhatsApp handoff
+                            }
+                        }
+                    }
+                    is SosHelper.WhatsAppLaunchResult.Failed -> {
+                        showFallbackActions = true
+                        sosStatusMessage = "Could not open WhatsApp (${result.reason}). Use Copy Message or Open Dialer below."
                     }
                 }
-            }
-            is SosHelper.WhatsAppLaunchResult.Failed -> {
-                showFallbackActions = true
-                sosStatusMessage = "Could not open WhatsApp (${result.reason}). Use Copy Message or Open Dialer below."
+            } finally {
+                gettingLocation = false
             }
         }
     }
@@ -229,7 +243,10 @@ fun SosScreen(
             onOpenEmergencySettings()
             return
         }
-        if (includeLocationOptIn && SosHelper.resolveOptInLocationUrl(context) == null) {
+        val coarseGranted = androidx.core.content.ContextCompat.checkSelfPermission(
+            context, Manifest.permission.ACCESS_COARSE_LOCATION
+        ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+        if (includeLocationOptIn && !coarseGranted) {
             locationPermissionLauncher.launch(
                 arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)
             )
@@ -381,7 +398,7 @@ fun SosScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "WHATSAPP EMERGENCY SOS",
+                        text = "Emergency SOS",
                         color = CoralRed,
                         fontWeight = FontWeight.Bold,
                         fontSize = captionFontSize,
@@ -407,9 +424,13 @@ fun SosScreen(
                             .clip(CircleShape)
                             .background(CoralRed)
                             .border(3.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                            .clickable { triggerSosFlow() }
+                            .clickable(enabled = !gettingLocation) { triggerSosFlow() }
                     ) {
-                        Text(text = "SOS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 26.sp)
+                        if (gettingLocation) {
+                            CircularProgressIndicator(color = Color.White, modifier = Modifier.size(28.dp))
+                        } else {
+                            Text("SOS", color = Color.White, fontWeight = FontWeight.Black, fontSize = 26.sp)
+                        }
                     }
 
                     Text(
@@ -536,7 +557,7 @@ fun SosScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "SOS RECIPIENT CONTACTS",
+                    text = "Emergency contacts",
                     color = TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -564,9 +585,9 @@ fun SosScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(24.dp))
                         .background(SurfaceSlate)
-                        .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
+                        .border(1.dp, BorderSlate, RoundedCornerShape(24.dp))
                         .padding(14.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween

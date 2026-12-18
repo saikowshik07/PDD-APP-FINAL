@@ -9,6 +9,12 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
+import android.location.LocationListener
+import android.os.Looper
+import android.os.SystemClock
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlin.coroutines.resume
 import android.net.Uri
 import androidx.core.content.ContextCompat
 import com.example.signvisionai.data.api.Contact
@@ -71,29 +77,53 @@ object SosHelper {
         return "https://wa.me/$digitsOnly?text=$encodedText"
     }
 
-    @SuppressLint("MissingPermission")
-    fun resolveOptInLocationUrl(context: Context): String? {
-        val fineGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        val coarseGranted = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) ==
-            PackageManager.PERMISSION_GRANTED
-        if (!fineGranted && !coarseGranted) return null
+    data class SosLocation(val url: String, val accuracyMeters: Int)
 
-        return try {
-            val lm = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
-            val providers = lm.getProviders(true)
-            var best: Location? = null
-            for (provider in providers) {
-                val loc = runCatching { lm.getLastKnownLocation(provider) }.getOrNull() ?: continue
-                if (best == null || loc.accuracy < best.accuracy) {
-                    best = loc
+    @SuppressLint("MissingPermission")
+    suspend fun resolveOptInLocation(context: Context): SosLocation? {
+        val fine = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!fine && ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) !=
+            PackageManager.PERMISSION_GRANTED) return null
+
+        val manager = context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return null
+        var best: Location? = null
+        val requestedAt = SystemClock.elapsedRealtimeNanos()
+        val precise = withTimeoutOrNull(8_000L) {
+            suspendCancellableCoroutine<Location?> { result ->
+                val listener = object : LocationListener {
+                    override fun onLocationChanged(location: Location) {
+                        if (location.elapsedRealtimeNanos < requestedAt || !location.hasAccuracy() || !result.isActive) return
+                        if (best == null || location.accuracy < best!!.accuracy) best = location
+                        if (fine && location.accuracy <= 25f) {
+                            manager.removeUpdates(this)
+                            result.resume(location)
+                        }
+                    }
+                    override fun onProviderEnabled(provider: String) = Unit
+                    override fun onProviderDisabled(provider: String) = Unit
+                    override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) = Unit
                 }
+                result.invokeOnCancellation { manager.removeUpdates(listener) }
+                val providers = listOf(LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+                val started = providers.count { provider ->
+                    runCatching {
+                        if (!manager.isProviderEnabled(provider) || (provider == LocationManager.GPS_PROVIDER && !fine)) {
+                            false
+                        } else {
+                            manager.requestLocationUpdates(provider, 0L, 0f, listener, Looper.getMainLooper())
+                            true
+                        }
+                    }.getOrDefault(false)
+                }
+                if (started == 0) result.resume(null)
             }
-            best?.let {
-                String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", it.latitude, it.longitude)
-            }
-        } catch (_: Exception) {
-            null
+        }
+        return (precise ?: best)?.let {
+            SosLocation(
+                String.format(Locale.US, "https://www.google.com/maps/search/?api=1&query=%.6f%%2C%.6f", it.latitude, it.longitude),
+                kotlin.math.ceil(it.accuracy).toInt()
+            )
         }
     }
 

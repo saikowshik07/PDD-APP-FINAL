@@ -1,6 +1,7 @@
 package com.example.signvisionai.ui.auth
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -20,6 +21,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.platform.LocalFocusManager
@@ -49,7 +51,7 @@ import com.example.signvisionai.theme.SurfaceSlate
 import com.example.signvisionai.theme.TextMuted
 import com.example.signvisionai.theme.TextPrimary
 import com.example.signvisionai.theme.TextSecondary
-import com.example.signvisionai.ui.components.SignVisionMark
+import com.example.signvisionai.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -86,7 +88,7 @@ fun AuthScreen(
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(MintTint, BgInk, BgInk)))
+            .background(Brush.verticalGradient(listOf(com.example.signvisionai.theme.SurfaceElevated, BgInk, BgInk)))
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
             .padding(horizontal = 20.dp)
@@ -113,7 +115,7 @@ fun AuthScreen(
                         modifier = Modifier.size(64.dp).clip(RoundedCornerShape(23.dp)).background(MintTint),
                         contentAlignment = Alignment.Center
                     ) {
-                        SignVisionMark(modifier = Modifier.size(70.dp))
+                        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, modifier = Modifier.size(70.dp))
                     }
                     Spacer(Modifier.height(10.dp))
                     Text("SignVision AI", color = MintPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)

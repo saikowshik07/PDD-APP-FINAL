@@ -8,9 +8,9 @@ on:
   workflow_dispatch:
     inputs:
       profile:
-        description: 'Load profile (baseline_100vu_1m runs 100 continuous VUs for 1m; ci_40_scenarios runs 40 distinct API scenarios)'
+        description: 'Run the 40 CI scenarios, with an optional additional 100-VU one-minute baseline'
         required: false
-        default: 'baseline_100vu_1m'
+        default: 'ci_40_scenarios'
         type: choice
         options:
           - baseline_100vu_1m
@@ -79,8 +79,18 @@ jobs:
             sleep 1
           done
 
+      - name: Execute k6 40-Scenario API Baseline Suite
+        working-directory: automation-framework
+        timeout-minutes: 6
+        env:
+          SIGNVISION_BASE_URL: http://127.0.0.1:5000
+          K6_PROFILE: ci_baseline
+        run: |
+          npm run test:load
+          npm run verify:inventory -- --suite=load --strict
+
       - name: Execute k6 100-VU Baseline Load Test (1 Minute)
-        if: ${{ inputs.profile != 'ci_40_scenarios' }}
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.profile == 'baseline_100vu_1m' }}
         working-directory: automation-framework
         timeout-minutes: 5
         env:
@@ -100,17 +110,6 @@ jobs:
             node load/parseK6Summary.js reports/data/k6-summary.json
           fi
           exit "$K6_RC"
-
-      - name: Execute k6 40-Scenario API Baseline Suite
-        if: ${{ inputs.profile == 'ci_40_scenarios' }}
-        working-directory: automation-framework
-        timeout-minutes: 6
-        env:
-          SIGNVISION_BASE_URL: http://127.0.0.1:5000
-          K6_PROFILE: ci_baseline
-        run: |
-          npm run test:load
-          npm run verify:inventory -- --suite=load --strict
 
       - name: Collect Backend Diagnostics
         if: always()

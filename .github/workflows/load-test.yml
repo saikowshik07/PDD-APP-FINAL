@@ -45,6 +45,13 @@ jobs:
           pip install -r backend/requirements.txt
           cd automation-framework && npm install --no-audit --no-fund
 
+      - name: Build Web Bundle for SPA Load Scenario
+        working-directory: frontend
+        run: |
+          npm ci || npm install
+          npm run build
+          test -s dist/index.html
+
       - name: Start Isolated CI Backend & Inference Services
         env:
           SUPABASE_URL: ' '

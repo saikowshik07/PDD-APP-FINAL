@@ -19,6 +19,10 @@ function validateRegistrationInput(body) {
     if (typeof name !== 'string' || !name.trim()) {
         return { error: 'Full name is required', field: 'name', code: 'MISSING_NAME' };
     }
+    const cleanName = name.trim();
+    if (cleanName.length > 200) {
+        return { error: 'Full name must be 200 characters or less', field: 'name', code: 'NAME_TOO_LONG' };
+    }
     const cleanEmail = normalizeEmail(email);
     if (!cleanEmail) {
         return { error: 'Email address is required', field: 'email', code: 'MISSING_EMAIL' };
@@ -56,7 +60,7 @@ function validateRegistrationInput(body) {
     }
 
     return {
-        name: name.trim(),
+        name: cleanName,
         email: cleanEmail,
         password,
         user_type: safeUserType

@@ -17,6 +17,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -57,6 +58,8 @@ fun SosScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
+    var showRelayCard by rememberSaveable { mutableStateOf(false) }
+
     // SOS state
     var sosStatusMessage by remember { mutableStateOf("Tap SOS to prepare WhatsApp alert for your emergency contact.") }
     var lastDraftMessage by remember { mutableStateOf<String?>(null) }
@@ -368,12 +371,32 @@ fun SosScreen(
         )
     }
 
+    if (showRelayCard) {
+        EmergencyRelayCard(
+            accountEmail = sessionManager.userEmail,
+            suggestedContact = SosHelper.selectPrimaryEmergencyContact(contactList) ?: localSettingsContactIfValid(),
+            onClose = { showRelayCard = false }
+        )
+    }
+
     LazyColumn(
         modifier = modifier
             .fillMaxSize()
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        item {
+            OutlinedButton(
+                onClick = { showRelayCard = true },
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(vertical = 14.dp, horizontal = 16.dp)
+            ) {
+                Icon(Icons.Default.Info, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("Show Emergency Relay Card", fontWeight = FontWeight.SemiBold)
+            }
+        }
+
         // SOS Activation & WhatsApp handoff card
         item {
             val activeContact = SosHelper.selectPrimaryEmergencyContact(contactList) ?: localSettingsContactIfValid()

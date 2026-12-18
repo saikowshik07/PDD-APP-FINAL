@@ -2,7 +2,9 @@ package com.example.signvisionai.ui.dashboard
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -22,6 +24,8 @@ import com.example.signvisionai.theme.BgInk
 import com.example.signvisionai.theme.BorderSlate
 import com.example.signvisionai.theme.CoralRed
 import com.example.signvisionai.theme.MintPrimary
+import com.example.signvisionai.theme.MintTint
+import com.example.signvisionai.theme.CoralSurface
 import com.example.signvisionai.theme.SurfaceSlate
 import com.example.signvisionai.theme.TextMuted
 import com.example.signvisionai.theme.TextPrimary
@@ -29,8 +33,8 @@ import com.example.signvisionai.ui.components.SignVisionMark
 
 enum class DashboardTab(val title: String, val icon: ImageVector) {
     HOME("Home", Icons.Default.Home),
-    SIGN_TO_TEXT("Sign-Text", Icons.Default.Videocam),
-    TEXT_TO_SIGN("Text-Sign", Icons.Default.PanTool),
+    SIGN_TO_TEXT("Sign to Text", Icons.Default.Videocam),
+    TEXT_TO_SIGN("Text to Sign", Icons.Default.PanTool),
     SOS("Emergency", Icons.Default.Warning),
     SETTINGS("Settings", Icons.Default.Settings);
 
@@ -128,7 +132,7 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp),
+                            .height(72.dp),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -150,15 +154,22 @@ fun DashboardScreen(
                                 modifier = Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .clickable { currentTab = tab }
+                                    .selectable(selected = isSelected, role = Role.Tab, onClick = { currentTab = tab })
                                     .padding(vertical = 4.dp)
                             ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = tab.title,
-                                    tint = tint,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(
+                                    modifier = Modifier.size(width = 52.dp, height = 30.dp).background(
+                                        color = when {
+                                            !isSelected -> Color.Transparent
+                                            tab == DashboardTab.SOS -> CoralSurface
+                                            else -> MintTint
+                                        },
+                                        shape = RoundedCornerShape(14.dp)
+                                    ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+                                }
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = tab.title,

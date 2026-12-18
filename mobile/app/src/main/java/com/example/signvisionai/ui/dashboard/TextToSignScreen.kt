@@ -191,9 +191,15 @@ fun TextToSignScreen(
         modifier = modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
+            .padding(horizontal = 18.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
+        Text(
+            text = "Text to Sign",
+            color = TextPrimary,
+            fontSize = if (textFontSize > 16.sp) 31.sp else 28.sp,
+            fontWeight = FontWeight.Bold
+        )
         // Segmented ISL / ASL language selector
         Row(
             modifier = Modifier
@@ -232,18 +238,17 @@ fun TextToSignScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(23.dp))
                 .background(cardBg)
-                .border(1.dp, BorderSlate, RoundedCornerShape(14.dp))
-                .padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+                .border(1.dp, BorderSlate, RoundedCornerShape(23.dp))
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "PHRASE TO TRANSLATE",
-                color = TextMuted,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 0.8.sp
+                text = "Phrase to translate",
+                color = TextPrimary,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold
             )
 
             OutlinedTextField(
@@ -252,7 +257,7 @@ fun TextToSignScreen(
                     inputText = next
                     stopAndClearStalePlayback()
                 },
-                placeholder = { Text("Enter text (e.g., Hello, Thank you)...", color = TextMuted, fontSize = textFontSize) },
+                placeholder = { Text("Type a phrase", color = TextMuted, fontSize = textFontSize) },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = BgInk,
@@ -312,7 +317,7 @@ fun TextToSignScreen(
                         .height(48.dp)
                 ) {
                     Text(
-                        text = if (isListeningSpeech) "LISTENING..." else "SPEAK MIC",
+                        text = if (isListeningSpeech) "Listening…" else "Speak",
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
@@ -329,7 +334,7 @@ fun TextToSignScreen(
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Text(text = "TRANSLATE", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(text = "Translate", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }

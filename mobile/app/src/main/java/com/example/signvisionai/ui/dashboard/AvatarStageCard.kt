@@ -18,15 +18,19 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -36,10 +40,12 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.signvisionai.R
 import com.example.signvisionai.ml.ArticulatedHandPose
 import com.example.signvisionai.ml.AvatarPose
 import com.example.signvisionai.ml.AvatarSignPoses
@@ -101,8 +107,10 @@ fun AvatarStageCard(
         AvatarSignPoses.poseForStep(currentStep)
     }
 
+    var showPoseGuide by remember(activeLanguage) { mutableStateOf(false) }
+
     val stageLabel = when {
-        currentStep == null -> "${activeLanguage.code} Stage"
+        currentStep == null -> "${activeLanguage.code} signing studio"
         currentStep.isVerifiedMotion -> "${activeLanguage.code} • Verified Sign"
         else -> "${activeLanguage.code} • Fingerspelling"
     }
@@ -110,12 +118,12 @@ fun AvatarStageCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(cardBg)
             .border(
                 width = if (isPlaying) 1.5.dp else 1.dp,
                 color = if (isPlaying) accentMint else BorderSlate,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(24.dp)
             )
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -148,92 +156,71 @@ fun AvatarStageCard(
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(210.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            // Left panel: Stylized human signing avatar
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(BgInk)
-                    .border(1.dp, BorderSlate, RoundedCornerShape(12.dp)),
-                contentAlignment = Alignment.Center
-            ) {
-                HumanSigningAvatarCanvas(
-                    pose = targetPose,
-                    isActive = currentStep != null,
-                    accentMint = accentMint,
-                    modifier = Modifier.fillMaxSize()
+        if (currentStep == null) {
+            Box(Modifier.fillMaxWidth().height(206.dp).clip(RoundedCornerShape(18.dp)).background(BgInk)) {
+                Image(
+                    painter = painterResource(R.drawable.sign_presenter),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    alignment = Alignment.TopCenter,
+                    modifier = Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.66f).fillMaxHeight()
                 )
-                Surface(
-                    color = BgInk.copy(alpha = 0.86f),
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 6.dp)
-                ) {
-                    Text(
-                        text = if (currentStep != null) {
-                            "${currentStep.language.code} Avatar • '${currentStep.token}'"
-                        } else {
-                            "${activeLanguage.code} Human Avatar"
-                        },
-                        color = if (currentStep != null) accentMint else TextSecondary,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                Box(
+                    Modifier.matchParentSize().background(
+                        Brush.horizontalGradient(
+                            0f to BgInk, 0.36f to BgInk, 0.67f to BgInk.copy(alpha = 0.06f),
+                            1f to Color.Transparent
+                        )
                     )
+                )
+                Column(
+                    Modifier.align(Alignment.CenterStart).fillMaxWidth(0.5f).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text("Ready to sign", color = TextPrimary, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    Text("Translate a phrase to see its sign references.", color = TextSecondary, fontSize = 13.sp)
                 }
             }
-
-            // Right panel: Verified sign reference image beside avatar
+        } else {
             Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(BgInk)
-                    .border(1.dp, BorderSlate, RoundedCornerShape(12.dp)),
+                modifier = Modifier.fillMaxWidth().height(214.dp)
+                    .clip(RoundedCornerShape(18.dp)).background(BgInk),
                 contentAlignment = Alignment.Center
             ) {
-                if (currentStep != null && referenceBitmap != null) {
-                    Image(
+                when {
+                    showPoseGuide -> HumanSigningAvatarCanvas(
+                        pose = targetPose,
+                        isActive = true,
+                        accentMint = accentMint,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    referenceBitmap != null -> Image(
                         bitmap = referenceBitmap,
                         contentDescription = currentStep.caption,
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp)
+                        modifier = Modifier.fillMaxSize().padding(12.dp)
                     )
-                    Surface(
-                        color = BgInk.copy(alpha = 0.86f),
-                        shape = RoundedCornerShape(6.dp),
-                        modifier = Modifier
-                            .align(Alignment.TopStart)
-                            .padding(6.dp)
-                    ) {
-                        Text(
-                            text = "Sign reference: ${currentStep.language.code} '${currentStep.token}'",
-                            color = TextPrimary,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                } else {
+                    else -> Text("Sign reference unavailable", color = TextMuted)
+                }
+                Surface(
+                    color = BgInk.copy(alpha = 0.88f),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.align(Alignment.TopStart).padding(8.dp)
+                ) {
                     Text(
-                        text = "Enter text and tap Translate\nto view verified ${activeLanguage.code} Sign references.",
-                        color = TextMuted,
-                        fontSize = 12.sp,
-                        textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(12.dp)
+                        text = currentStep.token,
+                        color = TextPrimary,
+                        fontSize = 19.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)
                     )
                 }
+            }
+            TextButton(
+                onClick = { showPoseGuide = !showPoseGuide },
+                modifier = Modifier.align(Alignment.End)
+            ) {
+                Text(if (showPoseGuide) "Show sign reference" else "Show animated pose")
             }
         }
 

@@ -2,11 +2,13 @@
 
 Open the **mobile** directory in Android Studio. Use JDK 17 and install Android SDK Platform 35. The public Supabase URL is already configured for the project. For a different project, add SUPABASE_URL to mobile/local.properties. Keep all secrets in Supabase.
 
-## One-time Supabase setup
+## Supabase deployment (already live)
+
+For the configured project, skip to step 4. Steps 1–3 describe future deployments.
 
 Use the existing Sign Vision database used by the working Express app. The function uses the same users, contacts, translations, progress_logs, and emergency_logs tables and verifies existing bcrypt password hashes. Accounts previously stored only in the laptop's JSON file need a separate data migration.
 
-1. In **Supabase Dashboard → Edge Functions → Secrets**, add **SIGNVISION_SESSION_SECRET**. Generate a random value of at least 32 characters with a password manager. Keep this value stable across deployments. The function uses the service-role key provided by the hosted Supabase runtime.
+1. Optional session key override. By default, the function derives an app-specific signing key from the Supabase runtime credential. Rotating that credential resets sessions. In **Supabase Dashboard → Edge Functions → Secrets**, add **SIGNVISION_SESSION_SECRET**. Generate a random value of at least 32 characters with a password manager. Keep this value stable across deployments. The function uses the service-role key provided by the hosted Supabase runtime.
 2. On a computer with Node.js 20 or newer, open a terminal at the extracted repository root and run the following commands. This deploys the function once. The terminal can close afterwards.
 
    ```sh

@@ -269,18 +269,22 @@ fun SosScreen(
                     }
 
                     Text("Category:", color = TextPrimary, fontSize = captionFontSize, fontWeight = FontWeight.SemiBold)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Family", "Medical", "Official").forEach { cat ->
-                            val isCatSelected = contactCategory == cat
-                            Button(
-                                onClick = { contactCategory = cat },
-                                shape = RoundedCornerShape(8.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = if (isCatSelected) MintPrimary else SurfaceElevated,
-                                    contentColor = if (isCatSelected) OnMintInk else TextSecondary
-                                )
-                            ) {
-                                Text(text = cat, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    listOf("Family", "Doctor", "Police", "Ambulance").chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            pair.forEach { cat ->
+                                val selected = contactCategory == cat
+                                Button(
+                                    modifier = Modifier.weight(1f),
+                                    contentPadding = PaddingValues(horizontal = 4.dp),
+                                    onClick = { contactCategory = cat },
+                                    shape = RoundedCornerShape(8.dp),
+                                    colors = ButtonDefaults.buttonColors(
+                                        containerColor = if (selected) MintPrimary else SurfaceElevated,
+                                        contentColor = if (selected) OnMintInk else TextSecondary
+                                    )
+                                ) {
+                                    Text(text = cat, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
                             }
                         }
                     }
@@ -578,7 +582,7 @@ fun SosScreen(
                                 )
                         ) {
                             Icon(
-                                imageVector = if (contact.category == "Medical") Icons.Default.Info else Icons.Default.Person,
+                                imageVector = if (contact.category in listOf("Doctor", "Ambulance")) Icons.Default.Info else Icons.Default.Person,
                                 contentDescription = null,
                                 tint = if (contact.priority) CoralRed else SecondaryBlue,
                                 modifier = Modifier.size(18.dp)

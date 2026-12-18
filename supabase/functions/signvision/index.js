@@ -6,9 +6,13 @@ import process from 'node:process'
 import { createClient } from 'npm:@supabase/supabase-js@2.108.2'
 import rateLimit from 'npm:express-rate-limit@7.5.1'
 
-const JWT_SECRET = Deno.env.get('SIGNVISION_SESSION_SECRET')
-if (!JWT_SECRET || JWT_SECRET.length < 32) throw Error('Set SIGNVISION_SESSION_SECRET (32+ characters)')
-const supabase = createClient(Deno.env.get('SUPABASE_URL'), Deno.env.get('SUPABASE_SERVICE_ROLE_KEY'), {auth:{persistSession:false, autoRefreshToken:false}})
+const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || JSON.parse(Deno.env.get('SUPABASE_SECRET_KEYS') || '{}').default
+if (!serviceKey) throw Error('Supabase server credentials unavailable')
+// Domain separation keeps the app session key distinct from Supabase credentials.
+const JWT_SECRET = Deno.env.get('SIGNVISION_SESSION_SECRET') ||
+    crypto.createHmac('sha256', serviceKey).update('signvision/session/v1').digest('hex')
+if (JWT_SECRET.length < 32) throw Error('Session secret is too short')
+const supabase = createClient(Deno.env.get('SUPABASE_URL'), serviceKey, {auth:{persistSession:false, autoRefreshToken:false}})
 const service = express()
 const app = express.Router()
 service.set('trust proxy', 1)
@@ -454,7 +458,7 @@ app.put('/api/users/settings', authenticate, async (req, res) => {
 
 app.get('/api/contacts', authenticate, async (req, res) => {
     try {
-        const { data, error } = await supabase.from('contacts').select('*').eq('user_id', req.user.id).order('created_at', { ascending: false });
+        const { data, error } = await supabase.from('contacts').select('*').eq('user_id', req.user.id).order('priority', { ascending: false });
         if (error) return res.status(500).json({ error: error.message });
         return res.json(data || []);
     } catch (e) { return res.status(500).json({ error: e.message }); }
@@ -463,7 +467,7 @@ app.get('/api/contacts', authenticate, async (req, res) => {
 app.post('/api/contacts', authenticate, async (req, res) => {
     const { name, phone, category, priority } = req.body;
     if (!name || !phone || !category) return res.status(400).json({ error: 'Name, phone, and category are required' });
-    const contact = { user_id: req.user.id, name, phone, category, priority: !!priority };
+    const contact = { id: crypto.randomInt(1, 2 ** 47), user_id: req.user.id, name, phone, category, priority: !!priority };
     try {
         const { data, error } = await supabase.from('contacts').insert(contact).select().single();
         if (error) return res.status(500).json({ error: error.message });
@@ -497,7 +501,7 @@ app.delete('/api/contacts/:id', authenticate, async (req, res) => {
 app.post('/api/translations', authenticate, async (req, res) => {
     const { source_type, source_content, translated_content, confidence } = req.body;
     if (!source_type || !source_content || !translated_content) return res.status(400).json({ error: 'Missing required fields' });
-    const record = { user_id: req.user.id, source_type, source_content, translated_content, confidence: confidence || 100.0 };
+    const record = { id: crypto.randomUUID(), user_id: req.user.id, source_type, source_content, translated_content, confidence: confidence || 100.0 };
     try {
         const { data, error } = await supabase.from('translations').insert(record).select().single();
         if (error) return res.status(500).json({ error: error.message });
@@ -521,7 +525,7 @@ app.post('/api/learning/progress', authenticate, async (req, res) => {
     if (!Number.isSafeInteger(xp) || xp < 0 || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
         return res.status(400).json({ error: 'XP must be a non-negative integer and accuracy must be between 0 and 100' });
     }
-    const progress = {
+    const progress = { id: crypto.randomUUID(),
         user_id: req.user.id,
         category: category.trim(),
         lesson_name: lesson_name.trim(),
@@ -541,7 +545,7 @@ app.post('/api/learning/progress', authenticate, async (req, res) => {
 
 app.post('/api/emergency/sos', authenticate, async (req, res) => {
     const { phrase_used, location } = req.body;
-    const alert = { user_id: req.user.id, phrase_used, location: location || null, audio_played: true };
+    const alert = { id: crypto.randomUUID(), user_id: req.user.id, phrase_used, location: location || null, audio_played: true };
     try {
         const { data, error } = await supabase.from('emergency_logs').insert(alert).select().single();
         if (error) return res.status(500).json({ error: error.message });

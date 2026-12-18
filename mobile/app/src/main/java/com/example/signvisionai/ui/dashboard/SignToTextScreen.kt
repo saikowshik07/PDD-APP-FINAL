@@ -214,18 +214,22 @@ fun SignToTextScreen(
                 latencyMs = if (payload.latencyMs > 0) payload.latencyMs else roundTripMs
                 when (payload.status) {
                     "predicted" -> {
-                        val label = payload.prediction ?: "--"
                         val confPct = if (payload.confidence <= 1.0) payload.confidence * 100.0 else payload.confidence
-                        currentPrediction = label
                         confidenceScore = confPct
                         isErrorStatus = false
+                        if (source == "upload") photoStabilizer.reset()
                         val stab = activeStabilizer.onPrediction(
                             label = payload.prediction,
                             confidence = if (payload.confidence > 1.0) payload.confidence / 100.0 else payload.confidence,
                             supported = payload.supported
                         )
                         consistencyText = "${stab.streakCount}/${stab.requiredFrames}"
-                        statusMessage = "Detected $requestLanguage sign ($source)"
+                        currentPrediction = stab.candidateLabel ?: "--"
+                        statusMessage = when {
+                            stab.candidateLabel == null -> "Hold the sign steady to confirm the letter."
+                            stab.acceptedToken == null -> "Letter already added. Change signs or lower your hand to repeat it."
+                            else -> "Confirmed $requestLanguage letter."
+                        }
                         if (stab.acceptedToken != null) {
                             transcript = PredictionStabilizer.appendTokenToTranscript(transcript, stab.acceptedToken)
                             if (isTtsReady && sessionManager.voiceAssistant) {
@@ -248,7 +252,7 @@ fun SignToTextScreen(
                         }
                     }
                     "no_hand" -> {
-                        activeStabilizer.onPrediction(null, 0.0, false)
+                        activeStabilizer.onPrediction(null, 0.0, false, handPresent = false)
                         consistencyText = "0/3"
                         currentPrediction = "--"
                         confidenceScore = 0.0
@@ -314,6 +318,7 @@ fun SignToTextScreen(
             }
             pv.previewStreamState.observe(lifecycleOwner, streamObserver)
 
+            stabilizer.reset()
             val activeCamEpoch = cameraEpoch.incrementAndGet()
             cameraProviderFuture.addListener({
                 if (cancelled) return@addListener

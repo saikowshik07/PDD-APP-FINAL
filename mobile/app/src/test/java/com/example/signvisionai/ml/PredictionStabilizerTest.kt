@@ -17,37 +17,32 @@ class PredictionStabilizerTest {
     }
 
     @Test
-    fun resetsStreakOnLowConfidenceOrUnsupportedFrame() {
-        val stabilizer = PredictionStabilizer(requiredConsistentFrames = 3, minConfidence = 0.65)
-
-        stabilizer.onPrediction("B", 0.85, supported = true, nowMs = 100L)
-        stabilizer.onPrediction("B", 0.88, supported = true, nowMs = 200L)
-        // Low confidence frame breaks streak — no forced guess
-        val low = stabilizer.onPrediction("B", 0.40, supported = true, nowMs = 300L)
-        assertNull(low.acceptedToken)
-        assertEquals(0, low.streakCount)
-
-        // Unsupported sign breaks streak
-        stabilizer.onPrediction("J", 0.95, supported = false, nowMs = 400L)
-        assertNull(stabilizer.onPrediction("B", 0.90, supported = true, nowMs = 500L).acceptedToken)
+    fun confirmsAcrossOneUncertainFrameWithoutShowingAnEarlyLetter() {
+        val stabilizer = PredictionStabilizer()
+        assertNull(stabilizer.onPrediction("A", 0.9, true, 100L).candidateLabel)
+        assertNull(stabilizer.onPrediction("A", 0.4, true, 200L).candidateLabel)
+        assertNull(stabilizer.onPrediction("A", 0.9, true, 300L).candidateLabel)
+        assertEquals("A", stabilizer.onPrediction("A", 0.9, true, 400L).acceptedToken)
     }
 
     @Test
-    fun suppressesImmediateDuplicateWithinCooldown() {
-        val stabilizer = PredictionStabilizer(
-            requiredConsistentFrames = 2,
-            minConfidence = 0.65,
-            duplicateCooldownMs = 1500L
-        )
+    fun ignoresStaleVotes() {
+        val stabilizer = PredictionStabilizer()
+        stabilizer.onPrediction("A", 0.9, true, 100L)
+        stabilizer.onPrediction("A", 0.9, true, 200L)
+        assertNull(stabilizer.onPrediction("A", 0.9, true, 2_000L).acceptedToken)
+    }
 
-        stabilizer.onPrediction("C", 0.9, supported = true, nowMs = 100L)
-        assertEquals("C", stabilizer.onPrediction("C", 0.9, supported = true, nowMs = 200L).acceptedToken)
-
-        stabilizer.onPrediction("C", 0.9, supported = true, nowMs = 400L)
-        assertNull(stabilizer.onPrediction("C", 0.9, supported = true, nowMs = 600L).acceptedToken)
-
-        stabilizer.onPrediction("C", 0.9, supported = true, nowMs = 1800L)
-        assertEquals("C", stabilizer.onPrediction("C", 0.9, supported = true, nowMs = 1900L).acceptedToken)
+    @Test
+    fun heldLetterDoesNotRepeatUntilHandLeavesForThreeFrames() {
+        val stabilizer = PredictionStabilizer()
+        for (i in 1L..3L) stabilizer.onPrediction("C", 0.9, true, i * 100)
+        for (i in 4L..25L) {
+            assertNull(stabilizer.onPrediction("C", 0.9, true, i * 100).acceptedToken)
+        }
+        for (i in 26L..28L) stabilizer.onPrediction(null, 0.0, false, i * 100, handPresent = false)
+        for (i in 29L..30L) assertNull(stabilizer.onPrediction("C", 0.9, true, i * 100).acceptedToken)
+        assertEquals("C", stabilizer.onPrediction("C", 0.9, true, 3_100L).acceptedToken)
     }
 
     @Test

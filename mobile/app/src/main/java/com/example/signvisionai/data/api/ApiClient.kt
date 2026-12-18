@@ -11,7 +11,7 @@ import java.util.concurrent.TimeUnit
 object ApiClient {
     private var phoneModel: com.example.signvisionai.ml.PhoneRecognizer? = null
 
-    @Synchronized private fun model(session: SessionManager) =
+    @Synchronized internal fun phoneRecognizer(session: SessionManager) =
         phoneModel ?: com.example.signvisionai.ml.PhoneRecognizer(session.appContext).also { phoneModel = it }
 
     private var retrofit: Retrofit? = null
@@ -71,11 +71,9 @@ object ApiClient {
         val remote = retrofit!!.create(ApiService::class.java)
         return object : ApiService by remote {
             override suspend fun getModelStatus() = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                retrofit2.Response.success(model(sessionManager).status())
+                retrofit2.Response.success(phoneRecognizer(sessionManager).status())
             }
-            override suspend fun predictSign(request: PredictRequest) = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
-                retrofit2.Response.success(model(sessionManager).predict(request))
-            }
+
         }
     }
 

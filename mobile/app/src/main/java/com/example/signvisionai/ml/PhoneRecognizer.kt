@@ -2,9 +2,7 @@ package com.example.signvisionai.ml
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.graphics.Matrix
-import android.util.Base64
 import com.example.signvisionai.data.api.*
 import com.google.mediapipe.framework.image.BitmapImageBuilder
 import com.google.mediapipe.tasks.core.BaseOptions
@@ -26,16 +24,16 @@ internal class PhoneRecognizer(context: Context) {
         return ModelStatusResponse("ready", true, supportedLanguages = listOf("ISL","ASL"), models = info)
     }
 
-    @Synchronized fun predict(request: PredictRequest): PredictResponse {
+    @Synchronized
+    fun predict(language: String, frame: Bitmap, rotationDegrees: Int): PredictResponse {
         val start = android.os.SystemClock.elapsedRealtime()
-        val model = models[request.language.lowercase()] ?: return PredictResponse("unsupported")
-        val bytes = Base64.decode(requireNotNull(request.imageBase64).substringAfter(','), Base64.DEFAULT)
-        val decoded = requireNotNull(BitmapFactory.decodeByteArray(bytes,0,bytes.size))
+        val model = models[language.lowercase()] ?: return PredictResponse("unsupported")
+        val scale = minOf(1f, 640f / maxOf(frame.width, frame.height))
         val matrix = Matrix().apply {
-            postRotate(request.rotationDegrees.toFloat())
-            if (request.mirrored) postScale(-1f,1f)
+            postRotate(rotationDegrees.toFloat())
+            postScale(scale, scale)
         }
-        val bitmap = Bitmap.createBitmap(decoded,0,0,decoded.width,decoded.height,matrix,true)
+        val bitmap = Bitmap.createBitmap(frame, 0, 0, frame.width, frame.height, matrix, true)
         try {
             val image = BitmapImageBuilder(bitmap).build()
             val hands = try { detector.detect(image).landmarks().sortedBy { it.first().x() } }
@@ -66,11 +64,10 @@ internal class PhoneRecognizer(context: Context) {
             val best = scores.indices.maxBy { scores[it] }
             val accepted = scores[best] >= 0.65
             return PredictResponse(if (accepted) "predicted" else "low_confidence",
-                model.labels[best].takeIf { accepted }, scores[best], accepted, request.language,
+                model.labels[best].takeIf { accepted }, scores[best], accepted, language,
                 android.os.SystemClock.elapsedRealtime()-start)
         } finally {
-            bitmap.recycle()
-            if (decoded !== bitmap) decoded.recycle()
+            if (frame !== bitmap) bitmap.recycle()
         }
     }
 }

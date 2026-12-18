@@ -146,15 +146,6 @@ data class ModelStatusResponse(
 )
 
 // Prediction DTOs
-data class PredictRequest(
-    val language: String,
-    val landmarks: List<List<Float>>? = null,
-    @SerializedName("image_base64") val imageBase64: String? = null,
-    val source: String = "camera",
-    val mirrored: Boolean = false,
-    @SerializedName("rotation_degrees") val rotationDegrees: Int = 0
-)
-
 data class PredictResponse(
     val status: String, // "predicted", "no_hand", "low_confidence", "unsupported", "model_unavailable"
     val prediction: String? = null,

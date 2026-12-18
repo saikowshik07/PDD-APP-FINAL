@@ -9,8 +9,6 @@ interface ApiService {
 
     suspend fun getModelStatus(): Response<ModelStatusResponse>
 
-    suspend fun predictSign(request: PredictRequest): Response<PredictResponse>
-
     @POST("api/auth/register")
     suspend fun register(@Body request: RegisterRequest): AuthResponse
 

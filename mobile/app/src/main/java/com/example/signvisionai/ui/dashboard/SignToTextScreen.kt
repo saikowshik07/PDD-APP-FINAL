@@ -4,18 +4,14 @@ import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.ImageFormat
-import android.graphics.Matrix
 import android.net.Uri
 import android.speech.tts.TextToSpeech
-import android.util.Base64
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
-import androidx.camera.core.ImageProxy
 import androidx.camera.core.Preview
 import androidx.camera.lifecycle.ProcessCameraProvider
 import androidx.camera.view.PreviewView
@@ -53,11 +49,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Observer
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.signvisionai.BuildConfig
 import com.example.signvisionai.data.api.ApiClient
-import com.example.signvisionai.data.api.PredictRequest
-import com.example.signvisionai.data.api.PredictResponse
 import com.example.signvisionai.data.api.TranslationRequest
 import com.example.signvisionai.data.local.SessionManager
 import com.example.signvisionai.ml.PredictionStabilizer
@@ -74,11 +67,10 @@ import com.example.signvisionai.theme.SurfaceSlate
 import com.example.signvisionai.theme.TextMuted
 import com.example.signvisionai.theme.TextPrimary
 import com.example.signvisionai.theme.TextSecondary
-import com.google.gson.Gson
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
 import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -126,7 +118,7 @@ fun SignToTextScreen(
     val stabilizer = remember { PredictionStabilizer(requiredConsistentFrames = 3, minConfidence = 0.65) }
     val isRequestInFlight = remember { AtomicBoolean(false) }
     val analysisExecutor = remember { Executors.newSingleThreadExecutor() }
-    val gson = remember { Gson() }
+    val photoStabilizer = remember { PredictionStabilizer(requiredConsistentFrames = 1, minConfidence = 0.65) }
 
     DisposableEffect(Unit) {
         onDispose {
@@ -200,38 +192,23 @@ fun SignToTextScreen(
     suspend fun runPredictionRequest(
         requestLanguage: String,
         requestEpoch: Long,
-        imageBase64: String,
+        frame: Bitmap,
         source: String,
-        mirrored: Boolean,
-        rotationDegrees: Int
+        rotationDegrees: Int,
+        requestCameraEpoch: Long? = null
     ) {
         val started = System.currentTimeMillis()
+        val activeStabilizer = if (source == "upload") photoStabilizer else stabilizer
+        fun isCurrent() = requestEpoch == languageEpoch.get() &&
+            (requestCameraEpoch == null || requestCameraEpoch == cameraEpoch.get())
         try {
-            val api = ApiClient.getApiService(sessionManager)
-            val response = api.predictSign(
-                PredictRequest(
-                    language = requestLanguage,
-                    imageBase64 = imageBase64,
-                    source = source,
-                    mirrored = mirrored,
-                    rotationDegrees = rotationDegrees
-                )
-            )
-            val roundTripMs = System.currentTimeMillis() - started
-            val payload: PredictResponse = response.body() ?: run {
-                val rawErr = response.errorBody()?.string()
-                try {
-                    gson.fromJson(rawErr, PredictResponse::class.java)
-                } catch (_: Exception) {
-                    PredictResponse(
-                        status = if (response.code() == 503) "model_unavailable" else "error",
-                        error = "Server returned HTTP ${response.code()}"
-                    )
-                }
+            val payload = withContext(Dispatchers.Default) {
+                ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees)
             }
+            val roundTripMs = System.currentTimeMillis() - started
 
             withContext(Dispatchers.Main) {
-                if (requestEpoch != languageEpoch.get() || requestLanguage != activeLanguageState.value) {
+                if (!isCurrent()) {
                     return@withContext
                 }
                 latencyMs = if (payload.latencyMs > 0) payload.latencyMs else roundTripMs
@@ -242,7 +219,7 @@ fun SignToTextScreen(
                         currentPrediction = label
                         confidenceScore = confPct
                         isErrorStatus = false
-                        val stab = stabilizer.onPrediction(
+                        val stab = activeStabilizer.onPrediction(
                             label = payload.prediction,
                             confidence = if (payload.confidence > 1.0) payload.confidence / 100.0 else payload.confidence,
                             supported = payload.supported
@@ -256,7 +233,7 @@ fun SignToTextScreen(
                             }
                             scope.launch {
                                 try {
-                                    api.addTranslation(
+                                    ApiClient.getApiService(sessionManager).addTranslation(
                                         TranslationRequest(
                                             sourceType = "sign_to_text",
                                             sourceContent = "$requestLanguage ($source): ${stab.acceptedToken}",
@@ -271,7 +248,7 @@ fun SignToTextScreen(
                         }
                     }
                     "no_hand" -> {
-                        stabilizer.onPrediction(null, 0.0, false)
+                        activeStabilizer.onPrediction(null, 0.0, false)
                         consistencyText = "0/3"
                         currentPrediction = "--"
                         confidenceScore = 0.0
@@ -279,7 +256,7 @@ fun SignToTextScreen(
                         statusMessage = payload.message ?: "No hand detected in frame."
                     }
                     "low_confidence" -> {
-                        stabilizer.onPrediction(null, payload.confidence, false)
+                        activeStabilizer.onPrediction(null, payload.confidence, false)
                         consistencyText = "0/3"
                         currentPrediction = "Uncertain"
                         confidenceScore = if (payload.confidence <= 1.0) payload.confidence * 100.0 else payload.confidence
@@ -287,7 +264,7 @@ fun SignToTextScreen(
                         statusMessage = payload.message ?: "Low confidence — hold sign steady."
                     }
                     "model_unavailable" -> {
-                        stabilizer.reset()
+                        activeStabilizer.reset()
                         consistencyText = "0/3"
                         currentPrediction = "Unavailable"
                         confidenceScore = 0.0
@@ -295,7 +272,7 @@ fun SignToTextScreen(
                         statusMessage = "Sign recognition is temporarily unavailable."
                     }
                     else -> {
-                        stabilizer.reset()
+                        activeStabilizer.reset()
                         consistencyText = "0/3"
                         currentPrediction = "--"
                         confidenceScore = 0.0
@@ -304,12 +281,15 @@ fun SignToTextScreen(
                     }
                 }
             }
-        } catch (_: Exception) {
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            android.util.Log.e("SignToText", "On-device recognition failed", error)
             withContext(Dispatchers.Main) {
-                if (requestEpoch != languageEpoch.get()) return@withContext
+                if (!isCurrent()) return@withContext
                 latencyMs = System.currentTimeMillis() - started
                 isErrorStatus = true
-                statusMessage = "Can’t connect. Try again."
+                statusMessage = "On-device recognition failed. Restart the app and try again."
             }
         }
     }
@@ -366,13 +346,14 @@ fun SignToTextScreen(
                     }
                     val selector = preferredSelector
 
-                    val preview = Preview.Builder().build().also {
+                    val rotation = pv.display?.rotation ?: android.view.Surface.ROTATION_0
+                    val preview = Preview.Builder().setTargetRotation(rotation).build().also {
                         it.setSurfaceProvider(pv.surfaceProvider)
                     }
 
                     val analyzer = ImageAnalysis.Builder()
                         .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
+                        .setTargetRotation(rotation)
                         .build()
                         .also { imageAnalysis ->
                             imageAnalysis.setAnalyzer(analysisExecutor) { imageProxy ->
@@ -381,36 +362,39 @@ fun SignToTextScreen(
                                     if (!isRequestInFlight.compareAndSet(false, true)) {
                                         return@setAnalyzer
                                     }
-                                    val encoded = encodeImageProxyToJpegBase64(imageProxy)
-                                    if (encoded == null) {
+                                    val rotationDegrees = imageProxy.imageInfo.rotationDegrees
+                                    val frame = try {
+                                        imageProxy.toBitmap()
+                                    } catch (error: Exception) {
+                                        android.util.Log.e("SignToText", "Could not read camera frame", error)
                                         isRequestInFlight.set(false)
+                                        scope.launch {
+                                            if (activeCamEpoch == cameraEpoch.get()) {
+                                                isErrorStatus = true
+                                                statusMessage = "Could not read the camera frame. Try switching cameras."
+                                            }
+                                        }
                                         return@setAnalyzer
                                     }
                                     val analyzed = analyzedCounter.incrementAndGet()
                                     val reqLang = activeLanguageState.value
                                     val reqEpoch = languageEpoch.get()
                                     val reqCamEpoch = activeCamEpoch
-                                    scope.launch(Dispatchers.IO) {
-                                        try {
-                                            withContext(Dispatchers.Main) {
-                                                if (reqCamEpoch == cameraEpoch.get()) {
-                                                    framesReceivedCount = received
-                                                    framesAnalyzedCount = analyzed
-                                                }
-                                            }
-                                            if (reqCamEpoch == cameraEpoch.get()) {
-                                                runPredictionRequest(
-                                                    requestLanguage = reqLang,
-                                                    requestEpoch = reqEpoch,
-                                                    imageBase64 = encoded,
-                                                    source = "camera",
-                                                    mirrored = false,
-                                                    rotationDegrees = 0
-                                                )
-                                            }
-                                        } finally {
-                                            isRequestInFlight.set(false)
-                                        }
+                                    scope.launch {
+                                        if (reqCamEpoch != cameraEpoch.get()) return@launch
+                                        framesReceivedCount = received
+                                        framesAnalyzedCount = analyzed
+                                        runPredictionRequest(
+                                            requestLanguage = reqLang,
+                                            requestEpoch = reqEpoch,
+                                            frame = frame,
+                                            source = "camera",
+                                            rotationDegrees = rotationDegrees,
+                                            requestCameraEpoch = reqCamEpoch
+                                        )
+                                    }.invokeOnCompletion {
+                                        frame.recycle()
+                                        isRequestInFlight.set(false)
                                     }
                                 } finally {
                                     imageProxy.close()
@@ -435,6 +419,7 @@ fun SignToTextScreen(
 
             onDispose {
                 cancelled = true
+                cameraEpoch.incrementAndGet()
                 pv.previewStreamState.removeObserver(streamObserver)
                 try {
                     boundProvider?.unbindAll()
@@ -459,21 +444,22 @@ fun SignToTextScreen(
         statusMessage = "Analyzing uploaded $reqLang image..."
         scope.launch(Dispatchers.IO) {
             try {
-                val b64 = encodeUriToJpegBase64(context, uri)
-                if (b64 == null) {
+                val frame = try {
+                    context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                } catch (_: Exception) {
+                    null
+                }
+                if (frame == null) {
                     withContext(Dispatchers.Main) {
                         isErrorStatus = true
                         statusMessage = "Invalid or unreadable image file."
                     }
                 } else {
-                    runPredictionRequest(
-                        requestLanguage = reqLang,
-                        requestEpoch = reqEpoch,
-                        imageBase64 = b64,
-                        source = "upload",
-                        mirrored = false,
-                        rotationDegrees = 0
-                    )
+                    try {
+                        runPredictionRequest(reqLang, reqEpoch, frame, "upload", rotationDegrees = 0)
+                    } finally {
+                        frame.recycle()
+                    }
                 }
             } finally {
                 isRequestInFlight.set(false)
@@ -506,6 +492,7 @@ fun SignToTextScreen(
                             languageEpoch.incrementAndGet()
                             selectedLanguage = lang
                             stabilizer.reset()
+                            photoStabilizer.reset()
                             consistencyText = "0/3"
                             currentPrediction = "--"
                             confidenceScore = 0.0
@@ -532,13 +519,15 @@ fun SignToTextScreen(
             }
         }
 
-        if (selectedLanguage == "ASL") {
-            Text(
-                text = "ASL supports letters A–I and K–Y (J and Z require motion recordings).",
-                color = TextMuted,
-                fontSize = 12.sp
-            )
-        }
+        Text(
+            text = if (selectedLanguage == "ASL") {
+                "Show an ASL alphabet handshape. The current model supports A–I and K–Y."
+            } else {
+                "Show an ISL alphabet handshape. Keep both hands in view for two-handed letters."
+            },
+            color = TextMuted,
+            fontSize = 12.sp
+        )
 
         // Primary Camera Hero Viewport with subtle wide corner focus frame (room for both hands)
         Box(
@@ -874,6 +863,7 @@ fun SignToTextScreen(
                     onClick = {
                         transcript = ""
                         stabilizer.reset()
+                        photoStabilizer.reset()
                         consistencyText = "0/3"
                     },
                     border = androidx.compose.foundation.BorderStroke(1.dp, CoralRed.copy(alpha = 0.6f)),
@@ -928,60 +918,4 @@ private fun MetricColumn(
         Spacer(modifier = Modifier.height(2.dp))
         Text(text = value, color = valueColor, fontWeight = FontWeight.Bold, fontSize = valueSize)
     }
-}
-
-private fun encodeUriToJpegBase64(context: android.content.Context, uri: Uri): String? {
-    return try {
-        val bitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-            BitmapFactory.decodeStream(stream)
-        } ?: return null
-        encodeBitmapScaled(bitmap)
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private fun encodeImageProxyToJpegBase64(imageProxy: ImageProxy): String? {
-    return try {
-        val bitmap = if (imageProxy.format == ImageFormat.JPEG) {
-            val buffer = imageProxy.planes[0].buffer
-            val bytes = ByteArray(buffer.remaining())
-            buffer.get(bytes)
-            BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
-        } else {
-            imageProxy.toBitmap()
-        }
-
-        val rot = imageProxy.imageInfo.rotationDegrees
-        val oriented = if (rot != 0) {
-            val matrix = Matrix().apply { postRotate(rot.toFloat()) }
-            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true).also {
-                if (it !== bitmap) bitmap.recycle()
-            }
-        } else {
-            bitmap
-        }
-        encodeBitmapScaled(oriented).also {
-            if (oriented !== bitmap) oriented.recycle()
-        }
-    } catch (_: Exception) {
-        null
-    }
-}
-
-private fun encodeBitmapScaled(bitmap: Bitmap, maxDim: Int = 320): String {
-    val scale = minOf(maxDim.toFloat() / bitmap.width, maxDim.toFloat() / bitmap.height, 1f)
-    val scaled = if (scale < 1f) {
-        Bitmap.createScaledBitmap(
-            bitmap,
-            (bitmap.width * scale).toInt().coerceAtLeast(1),
-            (bitmap.height * scale).toInt().coerceAtLeast(1),
-            true
-        )
-    } else {
-        bitmap
-    }
-    val out = ByteArrayOutputStream()
-    scaled.compress(Bitmap.CompressFormat.JPEG, 75, out)
-    return Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
 }

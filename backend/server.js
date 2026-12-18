@@ -121,7 +121,13 @@ if (process.env.RENDER_EXTERNAL_URL && !allowedOrigins.includes(process.env.REND
 
 app.set('trust proxy', 1);
 app.use(helmet({
-    contentSecurityPolicy: false,
+    contentSecurityPolicy: {
+        directives: {
+            imgSrc: ["'self'", 'data:', 'blob:'],
+            mediaSrc: ["'self'", 'blob:', 'data:'],
+            upgradeInsecureRequests: null
+        }
+    },
     crossOriginEmbedderPolicy: false
 }));
 app.use(cors((req, cb) => {
@@ -143,6 +149,12 @@ app.use(cors((req, cb) => {
     return cb(new Error('Origin not permitted'));
 }));
 app.use(express.json({ limit: '5mb' }));
+app.use((error, req, res, next) => {
+    if (error.type === 'entity.parse.failed') {
+        return res.status(400).json({ error: 'Invalid JSON request body' });
+    }
+    return next(error);
+});
 
 // Rate limiter — 120 req/min per IP (higher allowance for real-time /api/predict)
 const rlStore = new Map();
@@ -889,9 +901,20 @@ app.get('/api/translations/history', authenticate, async (req, res) => {
 });
 
 app.post('/api/learning/progress', authenticate, async (req, res) => {
-    const { category, lesson_name, xp_earned, accuracy_score } = req.body;
-    const xp = xp_earned || 10;
-    const progress = { user_id: req.user.id, category, lesson_name, xp_earned: xp, accuracy_score: accuracy_score || 80.0 };
+    const { category, lesson_name, xp_earned: xp = 10, accuracy_score: accuracy = 80 } = req.body ?? {};
+    if (typeof category !== 'string' || !category.trim() || typeof lesson_name !== 'string' || !lesson_name.trim()) {
+        return res.status(400).json({ error: 'Category and lesson name are required' });
+    }
+    if (!Number.isSafeInteger(xp) || xp < 0 || !Number.isFinite(accuracy) || accuracy < 0 || accuracy > 100) {
+        return res.status(400).json({ error: 'XP must be a non-negative integer and accuracy must be between 0 and 100' });
+    }
+    const progress = {
+        user_id: req.user.id,
+        category: category.trim(),
+        lesson_name: lesson_name.trim(),
+        xp_earned: xp,
+        accuracy_score: accuracy
+    };
     try {
         if (supabase) {
             const { data, error } = await supabase.from('progress_logs').insert(progress).select().single();

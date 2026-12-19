@@ -92,7 +92,7 @@ fun AuthScreen(
 
     BoxWithConstraints(
         modifier = modifier.fillMaxSize()
-            .background(Brush.verticalGradient(listOf(BgInk, MintTint, BgInk)))
+            .signTrackingBackground(showArtwork = !keyboardOpen)
             .windowInsetsPadding(WindowInsets.safeDrawing)
             .imePadding()
             .padding(horizontal = 20.dp)

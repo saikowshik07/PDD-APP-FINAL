@@ -24,6 +24,7 @@ fun ConnectionStatusBanner(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val accentColor = when (state.phase) {
         BackendPhase.CONNECTING -> Color(0xFF38BDF8)
         BackendPhase.WARMING_UP -> Color(0xFFFBBF24)
@@ -84,7 +85,7 @@ fun ConnectionStatusBanner(
                 contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
             ) {
                 Text(
-                    text = "Retry",
+                    text = ui.text("Retry"),
                     color = Color(0xFF38BDF8),
                     fontWeight = FontWeight.Bold,
                     fontSize = 12.sp

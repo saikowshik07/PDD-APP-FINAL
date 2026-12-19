@@ -30,6 +30,7 @@ internal fun samePageDetailsMatch(first: String, second: String): Boolean =
 
 @Composable
 internal fun SamePageScreen(accountEmail: String?) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val account = accountEmail.orEmpty().trim().lowercase()
     val prefs = remember(context) { context.getSharedPreferences("same_page_v1", Context.MODE_PRIVATE) }
@@ -75,13 +76,13 @@ internal fun SamePageScreen(accountEmail: String?) {
     deleteCard?.let { card ->
         AlertDialog(
             onDismissRequest = { deleteCard = null },
-            title = { Text("Delete this agreement?") },
+            title = { Text(ui.text("Delete this agreement?")) },
             text = { Text(card.title) },
             confirmButton = { TextButton(onClick = {
                 if (!store(cards.filterNot { it.savedAt == card.savedAt })) savedMessage = "Could not delete the agreement. Try again."
                 deleteCard = null
-            }) { Text("Delete") } },
-            dismissButton = { TextButton(onClick = { deleteCard = null }) { Text("Keep") } }
+            }) { Text(ui.text("Delete")) } },
+            dismissButton = { TextButton(onClick = { deleteCard = null }) { Text(ui.text("Keep")) } }
         )
     }
 
@@ -90,11 +91,11 @@ internal fun SamePageScreen(accountEmail: String?) {
             Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Text("Same Page", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text(ui.text("Same Page"), fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
 
             when (stage) {
                 AgreementStage.CARDS -> {
-                    Text("Compare what each person understood, then save the details you both confirm.", color = TextSecondary)
+                    Text(ui.text("Compare what each person understood, then save the details you both confirm."), color = TextSecondary)
                     if (savedMessage.isNotBlank()) Text(savedMessage, color = TextSecondary)
                     Button(
                         enabled = cards.size < MAX_CARDS,
@@ -107,17 +108,17 @@ internal fun SamePageScreen(accountEmail: String?) {
                             savedMessage = ""
                             stage = AgreementStage.FIRST
                         }
-                    ) { Text("New agreement") }
-                    if (cards.size >= MAX_CARDS) Text("Remove a saved agreement to add another.", color = TextMuted)
+                    ) { Text(ui.text("New agreement")) }
+                    if (cards.size >= MAX_CARDS) Text(ui.text("Remove a saved agreement to add another."), color = TextMuted)
                     cards.forEach { card ->
                         Surface(color = SurfaceSlate, shape = RoundedCornerShape(14.dp)) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text(card.title, fontSize = 19.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-                                Text("Confirmed • ${DateFormat.getDateTimeInstance().format(Date(card.savedAt))}", color = MintPrimary)
+                                Text(ui.text("Confirmed • {0}", DateFormat.getDateTimeInstance().format(Date(card.savedAt))), color = MintPrimary)
                                 card.details.forEachIndexed { i, value ->
-                                    if (value.isNotBlank()) Text("${detailLabels[i]}: $value", color = TextPrimary)
+                                    if (value.isNotBlank()) Text("${ui.text(detailLabels[i])}: $value", color = TextPrimary)
                                 }
-                                TextButton(onClick = { deleteCard = card }) { Text("Delete agreement") }
+                                TextButton(onClick = { deleteCard = card }) { Text(ui.text("Delete agreement")) }
                             }
                         }
                     }
@@ -125,15 +126,15 @@ internal fun SamePageScreen(accountEmail: String?) {
 
                 AgreementStage.FIRST, AgreementStage.SECOND -> {
                     val isFirst = stage == AgreementStage.FIRST
-                    Text(if (isFirst) "Person 1" else "Person 2", color = MintPrimary, fontSize = 20.sp)
+                    Text(if (isFirst) ui.text("Person 1") else ui.text("Person 2"), color = MintPrimary, fontSize = 20.sp)
                     Text(
-                        if (isFirst) "Enter what you understood. Leave unused fields blank."
-                        else "Hand the phone to the other person. Enter what you understood.",
+                        if (isFirst) ui.text("Enter what you understood. Leave unused fields blank.")
+                        else ui.text("Hand the phone to the other person. Enter what you understood."),
                         color = TextSecondary
                     )
                     if (isFirst) {
                         OutlinedTextField(
-                            title, { title = it.take(70) }, label = { Text("Title (optional)") },
+                            title, { title = it.take(70) }, label = { Text(ui.text("Title (optional)")) },
                             modifier = Modifier.fillMaxWidth(), singleLine = true
                         )
                     }
@@ -146,7 +147,7 @@ internal fun SamePageScreen(accountEmail: String?) {
                                 updated[i] = value.take(200)
                                 if (isFirst) first = updated else second = updated
                             },
-                            label = { Text(label) },
+                            label = { Text(ui.text(label)) },
                             modifier = Modifier.fillMaxWidth(),
                             singleLine = i < 3
                         )
@@ -164,16 +165,16 @@ internal fun SamePageScreen(accountEmail: String?) {
                                 stage = AgreementStage.REVIEW
                             }
                         }
-                    ) { Text(if (isFirst) "Pass to person 2" else "Compare details") }
-                    TextButton(onClick = { cancelDraft() }) { Text("Cancel agreement") }
+                    ) { Text(if (isFirst) ui.text("Pass to person 2") else ui.text("Compare details")) }
+                    TextButton(onClick = { cancelDraft() }) { Text(ui.text("Cancel agreement")) }
                 }
 
                 AgreementStage.REVIEW -> {
                     val used = detailLabels.indices.filter { first[it].isNotBlank() || second[it].isNotBlank() }
                     val ready = used.isNotEmpty() && used.all { agreed[it].isNotBlank() }
                     Text(
-                        if (confirmedByFirst) "Person 1 confirmed. Hand the phone to person 2."
-                        else "Review the details together. Fill in the agreed value for each difference.",
+                        if (confirmedByFirst) ui.text("Person 1 confirmed. Hand the phone to person 2.")
+                        else ui.text("Review the details together. Fill in the agreed value for each difference."),
                         color = TextSecondary
                     )
                     used.forEach { i ->
@@ -183,11 +184,11 @@ internal fun SamePageScreen(accountEmail: String?) {
                                 Modifier.fillMaxWidth().padding(14.dp),
                                 verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Text(detailLabels[i], color = TextPrimary, fontWeight = FontWeight.Bold)
+                                Text(ui.text(detailLabels[i]), color = TextPrimary, fontWeight = FontWeight.Bold)
                                 if (mismatch) {
-                                    Text("Different answers", color = CoralRed, fontWeight = FontWeight.SemiBold)
-                                    Text("Person 1: ${first[i].ifBlank { "Blank" }}", color = TextPrimary)
-                                    Text("Person 2: ${second[i].ifBlank { "Blank" }}", color = TextPrimary)
+                                    Text(ui.text("Different answers"), color = CoralRed, fontWeight = FontWeight.SemiBold)
+                                    Text(ui.text("Person 1: {0}", first[i].ifBlank { "Blank" }), color = TextPrimary)
+                                    Text(ui.text("Person 2: {0}", second[i].ifBlank { "Blank" }), color = TextPrimary)
                                     OutlinedTextField(
                                         agreed[i], { value ->
                                             val updated = ArrayList(agreed)
@@ -195,7 +196,7 @@ internal fun SamePageScreen(accountEmail: String?) {
                                             agreed = updated
                                             confirmedByFirst = false
                                         },
-                                        label = { Text("Agreed ${detailLabels[i].lowercase()}") },
+                                        label = { Text(ui.text("Agreed {0}", ui.text(detailLabels[i]).lowercase())) },
                                         modifier = Modifier.fillMaxWidth(),
                                         enabled = !confirmedByFirst
                                     )
@@ -217,11 +218,11 @@ internal fun SamePageScreen(accountEmail: String?) {
                                 cancelDraft()
                             } else savedMessage = "Could not save the agreement. Try again."
                         }
-                    }) { Text(if (confirmedByFirst) "Person 2 confirms and saves" else "Person 1 confirms") }
+                    }) { Text(if (confirmedByFirst) ui.text("Person 2 confirms and saves") else ui.text("Person 1 confirms")) }
                     TextButton(onClick = {
                         if (confirmedByFirst) confirmedByFirst = false else stage = AgreementStage.SECOND
-                    }) { Text(if (confirmedByFirst) "Change details" else "Edit person 2’s answers") }
-                    TextButton(onClick = { cancelDraft() }) { Text("Cancel agreement") }
+                    }) { Text(if (confirmedByFirst) ui.text("Change details") else ui.text("Edit person 2’s answers")) }
+                    TextButton(onClick = { cancelDraft() }) { Text(ui.text("Cancel agreement")) }
                 }
             }
         }

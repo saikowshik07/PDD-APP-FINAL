@@ -17,6 +17,7 @@ fun MainScreen(
   modifier: Modifier = Modifier,
   viewModel: MainScreenViewModel = viewModel { MainScreenViewModel(DefaultDataRepository()) },
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
   val state by viewModel.uiState.collectAsStateWithLifecycle()
   when (state) {
     MainScreenUiState.Loading -> {
@@ -26,7 +27,7 @@ fun MainScreen(
       MainScreen(data = (state as MainScreenUiState.Success).data, modifier = modifier)
     }
     is MainScreenUiState.Error -> {
-      Text("Error loading data: ${(state as MainScreenUiState.Error).throwable.message}")
+      Text(ui.text("Error loading data: {0}", (state as MainScreenUiState.Error).throwable.message))
     }
   }
 }
@@ -38,7 +39,8 @@ internal fun MainScreen(data: List<String>, modifier: Modifier = Modifier) {
 
 @Composable
 fun Greeting(name: String, modifier: Modifier = Modifier) {
-  Text(text = "Hello $name!", modifier = modifier)
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
+  Text(text = ui.text("Hello {0}!", name), modifier = modifier)
 }
 
 @Preview(showBackground = true)

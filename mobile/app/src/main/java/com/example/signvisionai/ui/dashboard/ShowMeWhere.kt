@@ -56,6 +56,7 @@ private data class PhotoMark(val x: Float, val y: Float, val radius: Float)
 
 @Composable
 internal fun ShowMeWhere() {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var pendingFile by rememberSaveable { mutableStateOf<String?>(null) }
@@ -135,25 +136,25 @@ internal fun ShowMeWhere() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Show Me Where", fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 24.sp)
+        Text(ui.text("Show Me Where"), fontWeight = FontWeight.Bold, color = TextPrimary, fontSize = 24.sp)
         if (status.isNotBlank()) Text(status, color = TextSecondary)
         if (!showing) {
-            Text("Take or choose a photo, then ask the other person to mark the spot.", color = TextSecondary)
+            Text(ui.text("Take or choose a photo, then ask the other person to mark the spot."), color = TextSecondary)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(enabled = !busy && pendingFile == null, onClick = {
                     if (ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) {
                         launchCamera()
                     } else permission.launch(Manifest.permission.CAMERA)
-                }) { Text("Take photo") }
+                }) { Text(ui.text("Take photo")) }
                 OutlinedButton(enabled = !busy && pendingFile == null, onClick = { pickPhoto.launch("image/*") }) {
-                    Text("Choose photo")
+                    Text(ui.text("Choose photo"))
                 }
             }
         }
 
         photo?.let { image ->
             val display = remember(image) { image.asImageBitmap() }
-            if (!showing) Text("Tap a spot, or drag out from it to resize the circle.", color = TextMuted)
+            if (!showing) Text(ui.text("Tap a spot, or drag out from it to resize the circle."), color = TextMuted)
             BoxWithConstraints(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                 val ratio = image.width.toFloat() / image.height
                 val width = minOf(maxWidth, 340.dp * ratio)
@@ -198,17 +199,17 @@ internal fun ShowMeWhere() {
             if (showing) {
                 if (note.isNotBlank()) Text(note.trim(), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 23.sp)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = !busy, onClick = { showing = false }) { Text("Edit marking") }
-                    Button(enabled = !busy, onClick = { savePhoto.launch("signvision-marked-photo.png") }) { Text("Save image") }
+                    OutlinedButton(enabled = !busy, onClick = { showing = false }) { Text(ui.text("Edit marking")) }
+                    Button(enabled = !busy, onClick = { savePhoto.launch("signvision-marked-photo.png") }) { Text(ui.text("Save image")) }
                 }
             } else {
                 OutlinedTextField(
                     value = note, onValueChange = { note = it.take(240) },
-                    label = { Text("Instruction (optional)") }, modifier = Modifier.fillMaxWidth()
+                    label = { Text(ui.text("Instruction (optional)")) }, modifier = Modifier.fillMaxWidth()
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = mark != null && !busy, onClick = { mark = null }) { Text("Clear mark") }
-                    Button(enabled = mark != null && !busy, onClick = { showing = true }) { Text("Show marked photo") }
+                    OutlinedButton(enabled = mark != null && !busy, onClick = { mark = null }) { Text(ui.text("Clear mark")) }
+                    Button(enabled = mark != null && !busy, onClick = { showing = true }) { Text(ui.text("Show marked photo")) }
                 }
             }
         }

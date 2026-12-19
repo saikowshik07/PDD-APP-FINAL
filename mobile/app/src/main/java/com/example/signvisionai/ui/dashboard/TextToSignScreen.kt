@@ -53,6 +53,7 @@ fun TextToSignScreen(
     sessionManager: SessionManager,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
@@ -63,7 +64,7 @@ fun TextToSignScreen(
     var activePlan by remember { mutableStateOf<TextToSignCatalog.TextToSignPlan?>(null) }
     var currentStepIndex by remember { mutableStateOf(0) }
     var playbackJob by remember { mutableStateOf<Job?>(null) }
-    var statusNotice by remember { mutableStateOf("Choose ISL or ASL, type text or pick a phrase, then tap Translate.") }
+    var statusNotice by remember { mutableStateOf(ui.text("Choose ISL or ASL, type text or pick a phrase, then tap Translate.")) }
     
     // Accessibility parameters
     val isLargeFont = sessionManager.largeText
@@ -93,7 +94,7 @@ fun TextToSignScreen(
                     }
                     override fun onError(error: Int) {
                         isListeningSpeech = false
-                        Toast.makeText(context, "Speech recognition error: $error", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, ui.text("Speech recognition error: {0}", error), Toast.LENGTH_SHORT).show()
                     }
                     override fun onResults(results: Bundle?) {
                         val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -131,14 +132,14 @@ fun TextToSignScreen(
             } else {
                 plan.inputText
             }
-            statusNotice = "Cannot play in ${plan.language.code}: unsupported ($unsupportedDesc)."
+            statusNotice = ui.text("Cannot play in {0}: unsupported ({1}).", plan.language.code, unsupportedDesc)
             return
         }
 
         statusNotice = if (plan.missingWordMotionAssets.isNotEmpty()) {
-            "Fingerspelling in ${plan.language.code}. Word signs are unavailable for ${plan.missingWordMotionAssets.joinToString(", ")}."
+            ui.text("Fingerspelling in {0}. Word signs are unavailable for {1}.", plan.language.code, plan.missingWordMotionAssets.joinToString(", "))
         } else {
-            "Fingerspelling in ${plan.language.code}."
+            ui.text("Fingerspelling in {0}.", plan.language.code)
         }
 
         playbackJob = scope.launch {
@@ -173,7 +174,7 @@ fun TextToSignScreen(
         val cleaned = inputText.trim()
         if (cleaned.isEmpty()) {
             stopAndClearStalePlayback()
-            statusNotice = "Enter text first (for example: Hello or Thank you)."
+            statusNotice = ui.text("Enter text first (for example: Hello or Thank you).")
             return
         }
         val plan = TextToSignCatalog.buildPlaybackPlan(cleaned, selectedLanguage)
@@ -213,7 +214,7 @@ fun TextToSignScreen(
                         if (selectedLanguage != lang) {
                             selectedLanguage = lang
                             stopAndClearStalePlayback()
-                            statusNotice = "Switched to ${lang.displayName}. Tap Translate to build ${lang.code} sequence."
+                            statusNotice = ui.text("Switched to {0}. Tap Translate to build {1} sequence.", lang.displayName, lang.code)
                         }
                     },
                     colors = ButtonDefaults.buttonColors(
@@ -241,7 +242,7 @@ fun TextToSignScreen(
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             Text(
-                text = "PHRASE TO TRANSLATE",
+                text = ui.text("PHRASE TO TRANSLATE"),
                 color = TextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -254,7 +255,7 @@ fun TextToSignScreen(
                     inputText = next
                     stopAndClearStalePlayback()
                 },
-                placeholder = { Text("Enter text (e.g., Hello, Thank you)...", color = TextMuted, fontSize = textFontSize) },
+                placeholder = { Text(ui.text("Enter text (e.g., Hello, Thank you)..."), color = TextMuted, fontSize = textFontSize) },
                 shape = RoundedCornerShape(12.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedContainerColor = BgInk,
@@ -280,7 +281,7 @@ fun TextToSignScreen(
                             labelColor = TextPrimary
                         ),
                         border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
-                        label = { Text(preset, fontSize = 12.sp) }
+                        label = { Text(ui.text(preset), fontSize = 12.sp) }
                     )
                 }
             }
@@ -314,7 +315,7 @@ fun TextToSignScreen(
                         .height(48.dp)
                 ) {
                     Text(
-                        text = if (isListeningSpeech) "LISTENING..." else "SPEAK MIC",
+                        text = if (isListeningSpeech) ui.text("LISTENING...") else ui.text("SPEAK MIC"),
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 13.sp
                     )
@@ -331,7 +332,7 @@ fun TextToSignScreen(
                         .weight(1f)
                         .height(48.dp)
                 ) {
-                    Text(text = "TRANSLATE", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(text = ui.text("TRANSLATE"), fontWeight = FontWeight.Bold, fontSize = 14.sp)
                 }
             }
         }
@@ -361,7 +362,7 @@ fun TextToSignScreen(
             ) {
                 Icon(Icons.Default.Refresh, contentDescription = null, tint = MintPrimary)
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Replay ${activePlan!!.language.code} Sequence", fontWeight = FontWeight.SemiBold)
+                Text(ui.text("Replay {0} Sequence", activePlan!!.language.code), fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -377,7 +378,7 @@ fun TextToSignScreen(
                     .padding(12.dp)
             ) {
                 Text(
-                    text = "Unsupported in ${activePlan!!.language.code} (skipped): ${activePlan!!.unsupportedCharacters.joinToString(", ")}",
+                    text = ui.text("Unsupported in {0} (skipped): {1}", activePlan!!.language.code, activePlan!!.unsupportedCharacters.joinToString(", ")),
                     color = TextPrimary,
                     fontSize = captionFontSize
                 )

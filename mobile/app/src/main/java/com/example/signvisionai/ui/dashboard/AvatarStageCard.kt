@@ -91,6 +91,7 @@ fun AvatarStageCard(
     cardBg: Color,
     accentMint: Color = MintPrimary
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val referenceBitmap = remember(currentStep?.assetPath) {
         currentStep?.let { step ->
             runCatching {
@@ -105,10 +106,18 @@ fun AvatarStageCard(
         AvatarSignPoses.poseForStep(currentStep)
     }
 
+    val stepCaption = currentStep?.let { step ->
+        when (step.kind) {
+            TextToSignCatalog.StepKind.WORD_MOTION ->
+                ui.text("{0} verified word sign: {1}", step.language.code, step.token)
+            TextToSignCatalog.StepKind.FINGERSPELL_REFERENCE ->
+                ui.text("{0} fingerspelling reference: {1} (for {2})", step.language.code, step.token, step.wordContext)
+        }
+    }
     val stageLabel = when {
-        currentStep == null -> "${activeLanguage.code} signing studio"
-        currentStep.isVerifiedMotion -> "${activeLanguage.code} • Verified Sign"
-        else -> "${activeLanguage.code} • Fingerspelling"
+        currentStep == null -> ui.text("{0} signing studio", activeLanguage.code)
+        currentStep.isVerifiedMotion -> ui.text("{0} • Verified Sign", activeLanguage.code)
+        else -> ui.text("{0} • Fingerspelling", activeLanguage.code)
     }
 
     Column(
@@ -144,7 +153,7 @@ fun AvatarStageCard(
 
             if (currentStep != null && totalSteps > 0) {
                 Text(
-                    text = "Step ${stepIndex + 1} / $totalSteps",
+                    text = ui.text("Step {0} / {1}", stepIndex + 1, totalSteps),
                     color = TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold
@@ -154,7 +163,7 @@ fun AvatarStageCard(
 
         if (currentStep == null) {
             Text(
-                "Translate a phrase to see the sign reference and animated pose.",
+                ui.text("Translate a phrase to see the sign reference and animated pose."),
                 color = TextSecondary, fontSize = 13.sp, modifier = Modifier.padding(12.dp)
             )
         } else {
@@ -173,19 +182,19 @@ fun AvatarStageCard(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                SigningPreview("Sign reference", Modifier.weight(1f)) {
+                SigningPreview(ui.text("Sign reference"), Modifier.weight(1f)) {
                     if (referenceBitmap != null) {
                         Image(
                             bitmap = referenceBitmap,
-                            contentDescription = currentStep.caption,
+                            contentDescription = stepCaption,
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize().padding(6.dp)
                         )
                     } else {
-                        Text("Reference unavailable", color = TextMuted, fontSize = 12.sp)
+                        Text(ui.text("Reference unavailable"), color = TextMuted, fontSize = 12.sp)
                     }
                 }
-                SigningPreview("Animated pose", Modifier.weight(1f)) {
+                SigningPreview(ui.text("Animated pose"), Modifier.weight(1f)) {
                     HumanSigningAvatarCanvas(
                         pose = animatedPose,
                         isActive = isPlaying,
@@ -230,7 +239,7 @@ fun AvatarStageCard(
 
         if (currentStep != null) {
             Text(
-                text = currentStep.caption,
+                text = stepCaption.orEmpty(),
                 color = TextPrimary,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold

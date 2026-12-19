@@ -92,6 +92,7 @@ fun SignToTextScreen(
     modifier: Modifier = Modifier,
     initialFramingGuide: Boolean = false
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -110,14 +111,14 @@ fun SignToTextScreen(
         )
     }
 
-    var previewStatus by remember { mutableStateOf("Idle") }
+    var previewStatus by remember { mutableStateOf(ui.text("Idle")) }
     var framesReceivedCount by remember { mutableStateOf(0) }
     var framesAnalyzedCount by remember { mutableStateOf(0) }
     val frameCounter = remember { AtomicInteger(0) }
     val analyzedCounter = remember { AtomicInteger(0) }
 
     var currentPrediction by remember { mutableStateOf("--") }
-    var statusMessage by remember { mutableStateOf("Start camera or upload a sign image.") }
+    var statusMessage by remember { mutableStateOf(ui.text("Start camera or upload a sign image.")) }
     var isErrorStatus by remember { mutableStateOf(false) }
     var confidenceScore by remember { mutableStateOf(0.0) }
     var latencyMs by remember { mutableStateOf(0L) }
@@ -147,7 +148,7 @@ fun SignToTextScreen(
             delay((scheduled + 2_500L - SystemClock.elapsedRealtime()).coerceAtLeast(0L))
             if (captureAt == scheduled) {
                 captureAt = 0L
-                statusMessage = "No sample captured. Keep your hand fully in view and try again."
+                statusMessage = ui.text("No sample captured. Keep your hand fully in view and try again.")
             }
         }
     }
@@ -164,7 +165,7 @@ fun SignToTextScreen(
 
     var showFramingGuide by remember { mutableStateOf(initialFramingGuide) }
     var expectedHands by remember { mutableIntStateOf(1) }
-    var framingLabel by remember { mutableStateOf("Start the camera to check framing.") }
+    var framingLabel by remember { mutableStateOf(ui.text("Start the camera to check framing.")) }
     var goodFrames by remember { mutableIntStateOf(0) }
     var badFrames by remember { mutableIntStateOf(0) }
     var framingReady by remember { mutableStateOf(false) }
@@ -173,18 +174,18 @@ fun SignToTextScreen(
         goodFrames = 0
         badFrames = 0
         framingReady = false
-        framingLabel = if (isCameraRunning) "Place your hands in the camera view." else "Start the camera to check framing."
+        framingLabel = if (isCameraRunning) ui.text("Place your hands in the camera view.") else ui.text("Start the camera to check framing.")
     }
 
     fun updateFraming(framing: HandFraming?) {
         if (!showFramingGuide || framing == null) return
         val ready = framing.hands == expectedHands && !framing.nearEdge
         framingLabel = when {
-            framing.hands == 0 -> "No hands visible. Raise your hand inside the preview."
-            framing.hands < expectedHands -> "Only one hand visible. Bring your other hand into view."
-            framing.hands > expectedHands -> "Two hands visible. Lower the extra hand."
-            framing.nearEdge -> "Move your fingers away from the edge."
-            else -> if (expectedHands == 2) "Both hands are in view." else "Your hand is in view."
+            framing.hands == 0 -> ui.text("No hands visible. Raise your hand inside the preview.")
+            framing.hands < expectedHands -> ui.text("Only one hand visible. Bring your other hand into view.")
+            framing.hands > expectedHands -> ui.text("Two hands visible. Lower the extra hand.")
+            framing.nearEdge -> ui.text("Move your fingers away from the edge.")
+            else -> if (expectedHands == 2) ui.text("Both hands are in view.") else ui.text("Your hand is in view.")
         }
         if (ready) {
             badFrames = 0
@@ -234,8 +235,8 @@ fun SignToTextScreen(
                 hasCameraPermission = granted
                 if (!granted && isCameraRunning) {
                     isCameraRunning = false
-                    previewStatus = "Permission required"
-                    statusMessage = "Camera permission is required to preview and analyze signs."
+                    previewStatus = ui.text("Permission required")
+                    statusMessage = ui.text("Camera permission is required to preview and analyze signs.")
                     isErrorStatus = true
                 }
             }
@@ -253,13 +254,13 @@ fun SignToTextScreen(
         if (granted) {
             isCameraRunning = true
             isErrorStatus = false
-            statusMessage = "Starting camera..."
+            statusMessage = ui.text("Starting camera...")
         } else {
             isCameraRunning = false
-            previewStatus = "Permission denied"
+            previewStatus = ui.text("Permission denied")
             isErrorStatus = true
-            statusMessage = "Camera permission denied. Allow camera access or use Upload Image."
-            Toast.makeText(context, "Camera permission is required for live sign detection.", Toast.LENGTH_SHORT).show()
+            statusMessage = ui.text("Camera permission denied. Allow camera access or use Upload Image.")
+            Toast.makeText(context, ui.text("Camera permission is required for live sign detection."), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -291,9 +292,9 @@ fun SignToTextScreen(
                     captureAt = 0L
                     statusMessage = when {
                         !PersonalSigns.consistent(samples, features) ->
-                            "That looked different. Repeat the same handshape."
+                            ui.text("That looked different. Repeat the same handshape.")
                         PersonalSigns.tooSimilar(personalSigns, features) ->
-                            "This is too similar to a saved sign. Try a different handshape."
+                            ui.text("This is too similar to a saved sign. Try a different handshape.")
                         else -> {
                             samples = samples + listOf(features)
                             if (samples.size == PersonalSigns.SAMPLE_COUNT) "Samples ready. Save your sign."
@@ -307,11 +308,11 @@ fun SignToTextScreen(
                     )
                     confirmed.acceptedToken?.let { matchedPhrase = it }
                     statusMessage = when {
-                        personalSigns.isEmpty() -> "Teach your first personal sign."
-                        features == null -> "Show a saved handshape."
-                        confirmed.candidateLabel != null -> "Personal sign recognized."
-                        match != null -> "Hold the gesture steady."
-                        else -> "No saved sign matches this handshape."
+                        personalSigns.isEmpty() -> ui.text("Teach your first personal sign.")
+                        features == null -> ui.text("Show a saved handshape.")
+                        confirmed.candidateLabel != null -> ui.text("Personal sign recognized.")
+                        match != null -> ui.text("Hold the gesture steady.")
+                        else -> ui.text("No saved sign matches this handshape.")
                     }
                 }
             } catch (error: CancellationException) {
@@ -320,7 +321,7 @@ fun SignToTextScreen(
                 android.util.Log.e("SignToText", "Personal sign tracking failed", error)
                 if (isCurrent()) {
                     captureAt = 0L
-                    statusMessage = "Could not track your hand. Restart the camera and try again."
+                    statusMessage = ui.text("Could not track your hand. Restart the camera and try again.")
                 }
             }
             return
@@ -351,9 +352,9 @@ fun SignToTextScreen(
                         consistencyText = "${stab.streakCount}/${stab.requiredFrames}"
                         currentPrediction = stab.candidateLabel ?: "--"
                         statusMessage = when {
-                            stab.candidateLabel == null -> "Hold the sign steady to confirm the letter."
-                            stab.acceptedToken == null -> "Letter already added. Change signs or lower your hand to repeat it."
-                            else -> "Confirmed $requestLanguage letter."
+                            stab.candidateLabel == null -> ui.text("Hold the sign steady to confirm the letter.")
+                            stab.acceptedToken == null -> ui.text("Letter already added. Change signs or lower your hand to repeat it.")
+                            else -> ui.text("Confirmed {0} letter.", requestLanguage)
                         }
                         if (stab.acceptedToken != null) {
                             transcript = PredictionStabilizer.appendTokenToTranscript(transcript, stab.acceptedToken)
@@ -382,8 +383,8 @@ fun SignToTextScreen(
                         currentPrediction = "--"
                         confidenceScore = 0.0
                         isErrorStatus = false
-                        statusMessage = if (source == "upload") "No hand found. Choose a well-lit photo with the whole hand visible."
-                            else "No hand found. Move into the preview and make sure your fingers are visible."
+                        statusMessage = if (source == "upload") ui.text("No hand found. Choose a well-lit photo with the whole hand visible.")
+                            else ui.text("No hand found. Move into the preview and make sure your fingers are visible.")
                     }
                     "low_confidence" -> {
                         activeStabilizer.onPrediction(null, payload.confidence, false)
@@ -392,9 +393,9 @@ fun SignToTextScreen(
                         confidenceScore = if (payload.confidence <= 1.0) payload.confidence * 100.0 else payload.confidence
                         isErrorStatus = false
                         statusMessage = when {
-                            handFraming?.nearEdge == true -> "Move your hand away from the edge of the frame."
-                            source == "upload" -> "The letter is unclear. Try a closer photo with the hand in focus."
-                            else -> "The letter is unclear. Hold the shape steady in even light and check the ISL or ASL setting."
+                            handFraming?.nearEdge == true -> ui.text("Move your hand away from the edge of the frame.")
+                            source == "upload" -> ui.text("The letter is unclear. Try a closer photo with the hand in focus.")
+                            else -> ui.text("The letter is unclear. Hold the shape steady in even light and check the ISL or ASL setting.")
                         }
                     }
                     "hand_clipped", "extra_hand" -> {
@@ -415,7 +416,7 @@ fun SignToTextScreen(
                         currentPrediction = "Unavailable"
                         confidenceScore = 0.0
                         isErrorStatus = true
-                        statusMessage = "Sign recognition is temporarily unavailable."
+                        statusMessage = ui.text("Sign recognition is temporarily unavailable.")
                     }
                     else -> {
                         activeStabilizer.reset()
@@ -435,7 +436,7 @@ fun SignToTextScreen(
                 if (!isCurrent()) return@withContext
                 latencyMs = System.currentTimeMillis() - started
                 isErrorStatus = true
-                statusMessage = "On-device recognition failed. Restart the app and try again."
+                statusMessage = ui.text("On-device recognition failed. Restart the app and try again.")
             }
         }
     }
@@ -443,7 +444,7 @@ fun SignToTextScreen(
     DisposableEffect(previewViewRef, isCameraRunning, hasCameraPermission, useFrontCamera, lifecycleOwner) {
         val pv = previewViewRef
         if (!isCameraRunning || !hasCameraPermission || pv == null) {
-            previewStatus = if (!hasCameraPermission) "Permission needed" else "Idle"
+            previewStatus = if (!hasCameraPermission) ui.text("Permission needed") else ui.text("Idle")
             onDispose { }
         } else {
             val mainExecutor = ContextCompat.getMainExecutor(context)
@@ -454,8 +455,8 @@ fun SignToTextScreen(
             val streamObserver = Observer<PreviewView.StreamState> { state ->
                 previewStatus = when (state) {
                     PreviewView.StreamState.STREAMING ->
-                        if (useFrontCamera) "Live (Front)" else "Live (Rear)"
-                    PreviewView.StreamState.IDLE -> "Starting..."
+                        if (useFrontCamera) ui.text("Live (Front)") else ui.text("Live (Rear)")
+                    PreviewView.StreamState.IDLE -> ui.text("Starting...")
                 }
             }
             pv.previewStreamState.observe(lifecycleOwner, streamObserver)
@@ -482,7 +483,7 @@ fun SignToTextScreen(
                         }
                         val missingLabel = if (useFrontCamera) "Front" else "Rear"
                         val altLabel = if (useFrontCamera) "rear" else "front"
-                        previewStatus = "$missingLabel unavailable"
+                        previewStatus = ui.text("{0} unavailable", missingLabel)
                         isErrorStatus = true
                         statusMessage = if (altExists) {
                             "$missingLabel camera is unavailable on this device. Tap Switch camera for $altLabel or Upload Image."
@@ -523,7 +524,7 @@ fun SignToTextScreen(
                                         scope.launch {
                                             if (activeCamEpoch == cameraEpoch.get()) {
                                                 isErrorStatus = true
-                                                statusMessage = "Could not read the camera frame. Try switching cameras."
+                                                statusMessage = ui.text("Could not read the camera frame. Try switching cameras.")
                                             }
                                         }
                                         return@setAnalyzer
@@ -563,11 +564,11 @@ fun SignToTextScreen(
                     } else {
                         cameraProvider.bindToLifecycle(lifecycleOwner, selector, preview, analyzer)
                     }
-                    previewStatus = "Bound"
+                    previewStatus = ui.text("Bound")
                 } catch (e: Exception) {
-                    previewStatus = "Bind failed"
+                    previewStatus = ui.text("Bind failed")
                     isErrorStatus = true
-                    statusMessage = "Camera bind failed: ${e.message ?: "unknown error"}"
+                    statusMessage = ui.text("Camera bind failed: {0}", e.message ?: "unknown error")
                 }
             }, mainExecutor)
 
@@ -589,13 +590,13 @@ fun SignToTextScreen(
     ) { uri: Uri? ->
         if (uri == null) return@rememberLauncherForActivityResult
         if (!isRequestInFlight.compareAndSet(false, true)) {
-            Toast.makeText(context, "Inference request already in flight.", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, ui.text("Inference request already in flight."), Toast.LENGTH_SHORT).show()
             return@rememberLauncherForActivityResult
         }
         val reqLang = activeLanguageState.value
         val reqEpoch = languageEpoch.get()
         isErrorStatus = false
-        statusMessage = "Analyzing uploaded $reqLang image..."
+        statusMessage = ui.text("Analyzing uploaded {0} image...", reqLang)
         scope.launch(Dispatchers.IO) {
             try {
                 val frame = try {
@@ -606,7 +607,7 @@ fun SignToTextScreen(
                 if (frame == null) {
                     withContext(Dispatchers.Main) {
                         isErrorStatus = true
-                        statusMessage = "Invalid or unreadable image file."
+                        statusMessage = ui.text("Invalid or unreadable image file.")
                     }
                 } else {
                     try {
@@ -624,7 +625,7 @@ fun SignToTextScreen(
     deletePhrase?.let { savedPhrase ->
         AlertDialog(
             onDismissRequest = { deletePhrase = null },
-            title = { Text("Delete personal sign?") },
+            title = { Text(ui.text("Delete personal sign?")) },
             text = { Text(savedPhrase) },
             confirmButton = {
                 TextButton(onClick = {
@@ -633,9 +634,9 @@ fun SignToTextScreen(
                     personalStabilizer.reset()
                     if (matchedPhrase == savedPhrase) matchedPhrase = ""
                     deletePhrase = null
-                }) { Text("Delete") }
+                }) { Text(ui.text("Delete")) }
             },
-            dismissButton = { TextButton(onClick = { deletePhrase = null }) { Text("Keep") } }
+            dismissButton = { TextButton(onClick = { deletePhrase = null }) { Text(ui.text("Keep")) } }
         )
     }
 
@@ -656,11 +657,11 @@ fun SignToTextScreen(
                 matchedPhrase = ""
                 isErrorStatus = false
                 stabilizer.reset()
-                statusMessage = if (personalMode) "Start the camera to use Personal Signs." else "Show an alphabet handshape."
+                statusMessage = if (personalMode) ui.text("Start the camera to use Personal Signs.") else ui.text("Show an alphabet handshape.")
             },
             modifier = Modifier.fillMaxWidth()
         ) {
-            Text(if (personalMode) "Back to alphabet recognition" else "Personal Signs")
+            Text(if (personalMode) ui.text("Back to alphabet recognition") else ui.text("Personal Signs"))
         }
 
         if (!personalMode) {
@@ -687,7 +688,7 @@ fun SignToTextScreen(
                                 currentPrediction = "--"
                                 confidenceScore = 0.0
                                 isErrorStatus = false
-                                statusMessage = "Switched to $lang recognition"
+                                statusMessage = ui.text("Switched to {0} recognition", lang)
                             }
                         },
                         colors = ButtonDefaults.buttonColors(
@@ -711,9 +712,9 @@ fun SignToTextScreen(
 
             Text(
                 text = if (selectedLanguage == "ASL") {
-                    "Show an ASL alphabet handshape. The current model supports A–I and K–Y."
+                    ui.text("Show an ASL alphabet handshape. The current model supports A–I and K–Y.")
                 } else {
-                    "Show an ISL alphabet handshape. Keep both hands in view for two-handed letters."
+                    ui.text("Show an ISL alphabet handshape. Keep both hands in view for two-handed letters.")
                 },
                 color = TextMuted,
                 fontSize = 12.sp
@@ -727,10 +728,10 @@ fun SignToTextScreen(
                     value = phrase,
                     onValueChange = { phrase = it.take(PersonalSigns.MAX_PHRASE_LENGTH) },
                     singleLine = true,
-                    label = { Text("Phrase to display") },
+                    label = { Text(ui.text("Phrase to display")) },
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Teach one handshape with three samples. Use the same hand or hands each time.", color = TextSecondary)
+                Text(ui.text("Teach one handshape with three samples. Use the same hand or hands each time."), color = TextSecondary)
             } else {
                 Text(
                     text = matchedPhrase.ifBlank { "Your recognized phrase appears here." },
@@ -746,13 +747,13 @@ fun SignToTextScreen(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text("Camera Framing Guide", color = TextPrimary, modifier = Modifier.weight(1f))
+            Text(ui.text("Camera Framing Guide"), color = TextPrimary, modifier = Modifier.weight(1f))
             Switch(checked = showFramingGuide, onCheckedChange = { showFramingGuide = it })
         }
         if (showFramingGuide) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                FilterChip(selected = expectedHands == 1, onClick = { expectedHands = 1 }, label = { Text("One hand") })
-                FilterChip(selected = expectedHands == 2, onClick = { expectedHands = 2 }, label = { Text("Two hands") })
+                FilterChip(selected = expectedHands == 1, onClick = { expectedHands = 1 }, label = { Text(ui.text("One hand")) })
+                FilterChip(selected = expectedHands == 2, onClick = { expectedHands = 2 }, label = { Text(ui.text("Two hands")) })
             }
             Text(framingLabel, color = if (framingReady) MintPrimary else TextSecondary, fontSize = 14.sp)
         }
@@ -833,7 +834,7 @@ fun SignToTextScreen(
                         .padding(8.dp)
                         .background(BgInk.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
                 ) {
-                    Icon(Icons.Default.Cameraswitch, contentDescription = "Switch camera", tint = TextPrimary)
+                    Icon(Icons.Default.Cameraswitch, contentDescription = ui.text("Switch camera"), tint = TextPrimary)
                 }
             } else {
                 previewViewRef = null
@@ -856,7 +857,7 @@ fun SignToTextScreen(
                 }
 
                 Text(
-                    text = if (useFrontCamera) "Front • $previewStatus" else "Rear • $previewStatus",
+                    text = if (useFrontCamera) ui.text("Front • {0}", previewStatus) else ui.text("Rear • {0}", previewStatus),
                     color = TextSecondary,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -877,7 +878,7 @@ fun SignToTextScreen(
                         .padding(8.dp)
                         .background(BgInk.copy(alpha = 0.78f), RoundedCornerShape(8.dp))
                 ) {
-                    Icon(Icons.Default.Cameraswitch, contentDescription = "Switch camera", tint = TextPrimary)
+                    Icon(Icons.Default.Cameraswitch, contentDescription = ui.text("Switch camera"), tint = TextPrimary)
                 }
 
                 Column(
@@ -886,16 +887,16 @@ fun SignToTextScreen(
                 ) {
                     Icon(
                         imageVector = Icons.Default.VideocamOff,
-                        contentDescription = "Camera idle",
+                        contentDescription = ui.text("Camera idle"),
                         tint = TextMuted,
                         modifier = Modifier.size(44.dp)
                     )
                     Spacer(modifier = Modifier.height(10.dp))
                     Text(
                         text = if (!hasCameraPermission) {
-                            "Camera access required — tap Start Camera or Upload Image"
+                            ui.text("Camera access required — tap Start Camera or Upload Image")
                         } else {
-                            "Position one or both hands inside the frame"
+                            ui.text("Position one or both hands inside the frame")
                         },
                         color = TextSecondary,
                         textAlign = TextAlign.Center,
@@ -914,7 +915,7 @@ fun SignToTextScreen(
                 onClick = {
                     if (isCameraRunning) {
                         isCameraRunning = false
-                        previewStatus = "Stopped"
+                        previewStatus = ui.text("Stopped")
                     } else if (hasCameraPermission) {
                         frameCounter.set(0)
                         analyzedCounter.set(0)
@@ -922,8 +923,8 @@ fun SignToTextScreen(
                         framesAnalyzedCount = 0
                         isErrorStatus = false
                         isCameraRunning = true
-                        previewStatus = "Starting..."
-                        statusMessage = if (personalMode) "Starting camera for Personal Signs…" else "Camera starting for $selectedLanguage..."
+                        previewStatus = ui.text("Starting...")
+                        statusMessage = if (personalMode) ui.text("Starting camera for Personal Signs…") else ui.text("Camera starting for {0}...", selectedLanguage)
                     } else {
                         permissionLauncher.launch(Manifest.permission.CAMERA)
                     }
@@ -944,7 +945,7 @@ fun SignToTextScreen(
                 )
                 Spacer(modifier = Modifier.width(6.dp))
                 Text(
-                    text = if (isCameraRunning) "Stop Camera" else "Start Camera",
+                    text = if (isCameraRunning) ui.text("Stop Camera") else ui.text("Start Camera"),
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp
                 )
@@ -965,7 +966,7 @@ fun SignToTextScreen(
             ) {
                 Icon(Icons.Default.Upload, contentDescription = null, tint = MintPrimary, modifier = Modifier.size(18.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(text = "Upload Image", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(text = ui.text("Upload Image"), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             }
         }
 
@@ -989,7 +990,7 @@ fun SignToTextScreen(
             if (framesReceivedCount > 0) {
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "$framesAnalyzedCount/$framesReceivedCount frames",
+                    text = ui.text("{0}/{1} frames", framesAnalyzedCount, framesReceivedCount),
                     color = TextMuted,
                     fontSize = 11.sp
                 )
@@ -1002,34 +1003,34 @@ fun SignToTextScreen(
                     Button(
                         onClick = {
                             captureAt = SystemClock.elapsedRealtime() + 2_000L
-                            statusMessage = "Hold your sign in view. Capturing in two seconds…"
+                            statusMessage = ui.text("Hold your sign in view. Capturing in two seconds…")
                         },
                         enabled = isCameraRunning && captureAt == 0L && samples.size < PersonalSigns.SAMPLE_COUNT
-                    ) { Text("Capture ${(samples.size + 1).coerceAtMost(PersonalSigns.SAMPLE_COUNT)} of ${PersonalSigns.SAMPLE_COUNT}") }
+                    ) { Text(ui.text("Capture {0} of {1}", (samples.size + 1).coerceAtMost(PersonalSigns.SAMPLE_COUNT), PersonalSigns.SAMPLE_COUNT)) }
                     TextButton(onClick = {
                         languageEpoch.incrementAndGet()
                         captureAt = 0L
                         teaching = false
-                        statusMessage = "Show a saved handshape."
-                    }) { Text("Cancel") }
+                        statusMessage = ui.text("Show a saved handshape.")
+                    }) { Text(ui.text("Cancel")) }
                 }
                 if (samples.size == PersonalSigns.SAMPLE_COUNT) {
                     Button(
                         onClick = {
                             val clean = phrase.trim()
                             if (personalSigns.any { it.phrase.equals(clean, ignoreCase = true) }) {
-                                statusMessage = "That phrase already exists. Choose a different phrase."
+                                statusMessage = ui.text("That phrase already exists. Choose a different phrase.")
                             } else {
                                 personalSigns = personalSigns + PersonalSign(clean, samples.toList())
                                 personalSignStore.save(personalSigns)
                                 languageEpoch.incrementAndGet()
                                 personalStabilizer.reset()
                                 teaching = false
-                                statusMessage = "Sign saved. Show it again to display your phrase."
+                                statusMessage = ui.text("Sign saved. Show it again to display your phrase.")
                             }
                         },
                         enabled = phrase.isNotBlank()
-                    ) { Text("Save personal sign") }
+                    ) { Text(ui.text("Save personal sign")) }
                 }
             } else {
                 Button(
@@ -1039,17 +1040,17 @@ fun SignToTextScreen(
                         phrase = ""
                         matchedPhrase = ""
                         teaching = true
-                        statusMessage = "Start the camera, enter a phrase, and capture your handshape."
+                        statusMessage = ui.text("Start the camera, enter a phrase, and capture your handshape.")
                     },
                     enabled = personalSigns.size < PersonalSigns.MAX_SIGNS
-                ) { Text("Teach a sign") }
+                ) { Text(ui.text("Teach a sign")) }
                 personalSigns.forEach { sign ->
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(sign.phrase, color = TextPrimary, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { deletePhrase = sign.phrase }) { Text("Delete") }
+                        TextButton(onClick = { deletePhrase = sign.phrase }) { Text(ui.text("Delete")) }
                     }
                 }
             }
@@ -1064,20 +1065,20 @@ fun SignToTextScreen(
                     .border(1.dp, BorderSlate, RoundedCornerShape(12.dp))
                     .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
-                MetricColumn("SIGN", currentPrediction, MintPrimary, scoreFontSize)
+                MetricColumn(ui.text("SIGN"), currentPrediction, MintPrimary, scoreFontSize)
                 MetricColumn(
-                    "CONFIDENCE",
+                    ui.text("CONFIDENCE"),
                     if (confidenceScore > 0.0) "${String.format(Locale.US, "%.0f", confidenceScore)}%" else "--",
                     TextPrimary,
                     scoreFontSize
                 )
                 MetricColumn(
-                    "LATENCY",
+                    ui.text("LATENCY"),
                     if (latencyMs > 0) "${latencyMs} ms" else "--",
                     SecondaryBlue,
                     scoreFontSize
                 )
-                MetricColumn("STABLE", consistencyText, TextSecondary, scoreFontSize)
+                MetricColumn(ui.text("STABLE"), consistencyText, TextSecondary, scoreFontSize)
             }
 
             // Legible at-a-glance Transcript card
@@ -1091,7 +1092,7 @@ fun SignToTextScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "TRANSCRIPT",
+                    text = ui.text("TRANSCRIPT"),
                     color = TextMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -1108,7 +1109,7 @@ fun SignToTextScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (transcript.isEmpty()) "Waiting for consistent signs..." else transcript,
+                        text = if (transcript.isEmpty()) ui.text("Waiting for consistent signs...") else transcript,
                         color = if (transcript.isEmpty()) TextMuted else TextPrimary,
                         fontSize = transcriptFontSize,
                         fontWeight = FontWeight.Bold,
@@ -1124,7 +1125,7 @@ fun SignToTextScreen(
                     ) {
                         Icon(
                             Icons.Default.PlayArrow,
-                            contentDescription = "Speak transcript",
+                            contentDescription = ui.text("Speak transcript"),
                             tint = if (transcript.isNotBlank()) MintPrimary else TextMuted
                         )
                     }
@@ -1136,7 +1137,7 @@ fun SignToTextScreen(
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceElevated, contentColor = TextPrimary),
                         modifier = Modifier.weight(1f).height(44.dp)
                     ) {
-                        Text("Space", fontSize = 12.sp)
+                        Text(ui.text("Space"), fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = { if (transcript.isNotEmpty()) transcript = transcript.dropLast(1) },
@@ -1144,7 +1145,7 @@ fun SignToTextScreen(
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = SurfaceElevated, contentColor = TextPrimary),
                         modifier = Modifier.weight(1f).height(44.dp)
                     ) {
-                        Text("Backspace", fontSize = 12.sp)
+                        Text(ui.text("Backspace"), fontSize = 12.sp)
                     }
                     OutlinedButton(
                         onClick = {
@@ -1157,7 +1158,7 @@ fun SignToTextScreen(
                         colors = ButtonDefaults.outlinedButtonColors(containerColor = CoralSurface, contentColor = CoralRed),
                         modifier = Modifier.weight(1f).height(44.dp)
                     ) {
-                        Text("Clear", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Text(ui.text("Clear"), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -1165,7 +1166,7 @@ fun SignToTextScreen(
             if (BuildConfig.DEBUG) {
                 TextButton(onClick = { showDemoSimulator = !showDemoSimulator }) {
                     Text(
-                        text = if (showDemoSimulator) "Hide Offline Demo Simulator" else "Show Offline Demo Simulator (Debug Only)",
+                        text = if (showDemoSimulator) ui.text("Hide Offline Demo Simulator") else ui.text("Show Offline Demo Simulator (Debug Only)"),
                         color = TextMuted,
                         fontSize = 12.sp
                     )
@@ -1178,7 +1179,7 @@ fun SignToTextScreen(
                                     currentPrediction = demo
                                     confidenceScore = 96.5
                                     isErrorStatus = false
-                                    statusMessage = "Simulated demo output (not model inference)"
+                                    statusMessage = ui.text("Simulated demo output (not model inference)")
                                     transcript = PredictionStabilizer.appendTokenToTranscript(transcript, demo)
                                 },
                                 colors = ButtonDefaults.buttonColors(containerColor = cardBg, contentColor = TextPrimary),

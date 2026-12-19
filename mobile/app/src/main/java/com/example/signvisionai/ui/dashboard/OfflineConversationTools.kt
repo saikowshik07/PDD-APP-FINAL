@@ -24,13 +24,14 @@ private enum class BatonMessage(val label: String, val display: String) {
 
 @Composable
 internal fun VisualTalkBaton() {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     var active by rememberSaveable { mutableStateOf<BatonMessage?>(null) }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Visual Talk Baton", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Tap a cue and turn the screen toward the group.", color = TextSecondary)
+        Text(ui.text("Visual Talk Baton"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+        Text(ui.text("Tap a cue and turn the screen toward the group."), color = TextSecondary)
         Surface(
             modifier = Modifier.fillMaxWidth().heightIn(min = 210.dp),
             shape = RoundedCornerShape(20.dp),
@@ -38,7 +39,7 @@ internal fun VisualTalkBaton() {
         ) {
             Box(Modifier.padding(22.dp), contentAlignment = Alignment.Center) {
                 Text(
-                    active?.display ?: "Choose a conversation cue",
+                    ui.text(active?.display ?: "Choose a conversation cue"),
                     color = if (active == BatonMessage.NEXT) MintPrimary else TextPrimary,
                     fontSize = 38.sp, lineHeight = 43.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center
                 )
@@ -46,12 +47,12 @@ internal fun VisualTalkBaton() {
         }
         BatonMessage.entries.forEach { option ->
             if (active == option) {
-                Button(onClick = { active = option }, modifier = Modifier.fillMaxWidth()) { Text(option.label) }
+                Button(onClick = { active = option }, modifier = Modifier.fillMaxWidth()) { Text(ui.text(option.label)) }
             } else {
-                OutlinedButton(onClick = { active = option }, modifier = Modifier.fillMaxWidth()) { Text(option.label) }
+                OutlinedButton(onClick = { active = option }, modifier = Modifier.fillMaxWidth()) { Text(ui.text(option.label)) }
             }
         }
-        if (active != null) TextButton(onClick = { active = null }) { Text("Clear cue") }
+        if (active != null) TextButton(onClick = { active = null }) { Text(ui.text("Clear cue")) }
     }
 }
 
@@ -62,6 +63,7 @@ private enum class StepResponse(val message: String) {
 
 @Composable
 internal fun MissedInstructionReplay() {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     var draft by rememberSaveable { mutableStateOf("") }
     var playing by rememberSaveable { mutableStateOf(false) }
     var finished by rememberSaveable { mutableStateOf(false) }
@@ -73,7 +75,7 @@ internal fun MissedInstructionReplay() {
     if (showingPhotoTool) {
         BackHandler { showingPhotoTool = false }
         Column(Modifier.fillMaxSize()) {
-            TextButton(onClick = { showingPhotoTool = false }) { Text("Back to this step") }
+            TextButton(onClick = { showingPhotoTool = false }) { Text(ui.text("Back to this step")) }
             ShowMeWhere()
         }
         return
@@ -87,55 +89,55 @@ internal fun MissedInstructionReplay() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Text("Missed Instruction Replay", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+        Text(ui.text("Missed Instruction Replay"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
         if (!playing) {
-            Text("Ask the other person to type one instruction per line.", color = TextSecondary)
+            Text(ui.text("Ask the other person to type one instruction per line."), color = TextSecondary)
             OutlinedTextField(
                 value = draft, onValueChange = { draft = it.take(3000) },
-                label = { Text("Instructions") }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth()
+                label = { Text(ui.text("Instructions")) }, minLines = 4, maxLines = 10, modifier = Modifier.fillMaxWidth()
             )
             Button(enabled = steps.isNotEmpty(), onClick = {
                 stepIndex = 0
                 response = null
                 finished = false
                 playing = true
-            }) { Text("Show first step") }
+            }) { Text(ui.text("Show first step")) }
         } else if (finished) {
-            Text("Instructions complete", color = MintPrimary, fontSize = 27.sp, fontWeight = FontWeight.Bold)
-            Button(onClick = { stepIndex = 0; finished = false }) { Text("Review from the start") }
-            TextButton(onClick = { playing = false }) { Text("Edit instructions") }
+            Text(ui.text("Instructions complete"), color = MintPrimary, fontSize = 27.sp, fontWeight = FontWeight.Bold)
+            Button(onClick = { stepIndex = 0; finished = false }) { Text(ui.text("Review from the start")) }
+            TextButton(onClick = { playing = false }) { Text(ui.text("Edit instructions")) }
         } else {
             val step = steps.getOrNull(stepIndex)
             if (step != null) {
-                Text("Step ${stepIndex + 1} of ${steps.size}", color = MintPrimary)
+                Text(ui.text("Step {0} of {1}", stepIndex + 1, steps.size), color = MintPrimary)
                 Surface(shape = RoundedCornerShape(18.dp), color = SurfaceSlate) {
                     Text(step, Modifier.fillMaxWidth().padding(18.dp), color = TextPrimary, fontSize = 27.sp, lineHeight = 34.sp)
                 }
                 response?.let { request ->
                     Surface(shape = RoundedCornerShape(14.dp), color = MintTint) {
-                        Text(request.message, Modifier.fillMaxWidth().padding(14.dp),
+                        Text(ui.text(request.message), Modifier.fillMaxWidth().padding(14.dp),
                             color = MintPrimary, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     }
                     if (request == StepResponse.SHOW) {
-                        OutlinedButton(onClick = { showingPhotoTool = true }) { Text("Open photo marking") }
+                        OutlinedButton(onClick = { showingPhotoTool = true }) { Text(ui.text("Open photo marking")) }
                     }
                 }
                 if (response == null) {
-                    OutlinedButton(onClick = { response = StepResponse.REPEAT }) { Text("Repeat this step") }
-                    OutlinedButton(onClick = { response = StepResponse.SHOW }) { Text("Show me") }
+                    OutlinedButton(onClick = { response = StepResponse.REPEAT }) { Text(ui.text("Repeat this step")) }
+                    OutlinedButton(onClick = { response = StepResponse.SHOW }) { Text(ui.text("Show me")) }
                 } else {
-                    TextButton(onClick = { response = null }) { Text("Clear request") }
+                    TextButton(onClick = { response = null }) { Text(ui.text("Clear request")) }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = stepIndex > 0, onClick = { stepIndex--; response = null }) { Text("Previous") }
+                    OutlinedButton(enabled = stepIndex > 0, onClick = { stepIndex--; response = null }) { Text(ui.text("Previous")) }
                     Button(onClick = {
                         response = null
                         if (stepIndex + 1 < steps.size) stepIndex++ else finished = true
                     }) {
-                        Text(if (stepIndex + 1 < steps.size) "Next step" else "Finish")
+                        Text(if (stepIndex + 1 < steps.size) ui.text("Next step") else ui.text("Finish"))
                     }
                 }
-                TextButton(onClick = { playing = false; response = null }) { Text("Edit instructions") }
+                TextButton(onClick = { playing = false; response = null }) { Text(ui.text("Edit instructions")) }
             }
         }
     }

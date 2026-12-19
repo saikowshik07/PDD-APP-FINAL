@@ -54,6 +54,7 @@ private enum class AccessibilityTool(val title: String, val description: String)
 
 @Composable
 internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> Unit, openEmergency: () -> Unit) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     var selected by rememberSaveable { mutableStateOf<AccessibilityTool?>(null) }
     androidx.activity.compose.BackHandler(selected != null) { selected = null }
     val tool = selected
@@ -62,7 +63,7 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text("Accessibility tools", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+            Text(ui.text("Accessibility tools"), fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
             val groups = listOf(
                 "Conversation" to listOf(AccessibilityTool.SAME_PAGE, AccessibilityTool.TALK_BATON,
                     AccessibilityTool.SHOW_WHERE, AccessibilityTool.INSTRUCTIONS),
@@ -71,7 +72,7 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
                 "Emergency" to listOf(AccessibilityTool.DRILL)
             )
             groups.forEach { (heading, entries) ->
-                Text(heading, color = MintPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                Text(ui.text(heading), color = MintPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
                 entries.forEach { entry ->
                     ToolEntry(entry.title, entry.description) { selected = entry }
                 }
@@ -85,7 +86,7 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
         }
     } else {
         Column(Modifier.fillMaxSize().padding(horizontal = 18.dp)) {
-            TextButton(onClick = { selected = null }) { Text("Back to tools") }
+            TextButton(onClick = { selected = null }) { Text(ui.text("Back to tools")) }
             when (tool) {
                 AccessibilityTool.LECTURE -> LectureKeyMoments(session.userEmail)
                 AccessibilityTool.DRILL -> EmergencyDrill()
@@ -101,6 +102,7 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
 
 @Composable
 private fun ToolEntry(title: String, description: String, onClick: () -> Unit) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     OutlinedButton(
         onClick = onClick,
         modifier = Modifier.fillMaxWidth(),
@@ -108,8 +110,8 @@ private fun ToolEntry(title: String, description: String, onClick: () -> Unit) {
         contentPadding = PaddingValues(horizontal = 15.dp, vertical = 12.dp)
     ) {
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text(title, color = TextPrimary, fontWeight = FontWeight.SemiBold)
-            Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+            Text(ui.text(title), color = TextPrimary, fontWeight = FontWeight.SemiBold)
+            Text(ui.text(description), color = TextSecondary, style = MaterialTheme.typography.bodySmall)
         }
         Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward,
             contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(16.dp))
@@ -129,6 +131,7 @@ internal fun accessibilityVibration(context: Context, pattern: LongArray = longA
 
 @Composable
 private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionManager) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -202,11 +205,11 @@ private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionMan
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text(tool.title, color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(ui.text(tool.title), color = TextPrimary, fontSize = 24.sp, fontWeight = FontWeight.Bold)
         if (status.isNotEmpty()) Text(status, color = TextSecondary)
         if (active == null) {
             val label = if (tool == AccessibilityTool.QUEUE) "Queue ticket number" else "Name"
-            OutlinedTextField(title, { title = it.take(60) }, label = { Text(label) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedTextField(title, { title = it.take(60) }, label = { Text(ui.text(label)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Button(
                 onClick = {
                     attempt("Could not create the room. Check your connection and try again.") {
@@ -216,15 +219,15 @@ private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionMan
                 enabled = !busy && title.isNotBlank()
             ) {
                 Text(when (tool) {
-                    AccessibilityTool.QUEUE -> "Create ticket"
-                    AccessibilityTool.BELL -> "Create doorbell"
-                    else -> "Host announcements"
+                    AccessibilityTool.QUEUE -> ui.text("Create ticket")
+                    AccessibilityTool.BELL -> ui.text("Create doorbell")
+                    else -> ui.text("Host announcements")
                 })
             }
             if (tool == AccessibilityTool.ANNOUNCEMENTS) {
                 HorizontalDivider()
                 OutlinedTextField(joinCode, { joinCode = it.filterNot(Char::isWhitespace).take(16) },
-                    label = { Text("Join code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                    label = { Text(ui.text("Join code")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 Button(
                     onClick = {
                         attempt("Could not join. Check the room code and your connection.") {
@@ -233,13 +236,13 @@ private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionMan
                         }
                     },
                     enabled = !busy && joinCode.length == 16
-                ) { Text("Join announcements") }
+                ) { Text(ui.text("Join announcements")) }
             }
         } else {
             Text(active.title, color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-            Text("Keep this screen open for live alerts.", color = TextSecondary)
+            Text(ui.text("Keep this screen open for live alerts."), color = TextSecondary)
             val events = active.events.takeLast(if (tool == AccessibilityTool.ANNOUNCEMENTS) 10 else 1)
-            if (events.isEmpty()) Text("Waiting for an update…", color = TextMuted)
+            if (events.isEmpty()) Text(ui.text("Waiting for an update…"), color = TextMuted)
             events.asReversed().forEach { event ->
                 Surface(shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp), color = MintTint) {
                     Text(event.message, Modifier.fillMaxWidth().padding(14.dp), color = TextPrimary, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
@@ -247,16 +250,16 @@ private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionMan
             }
 
             if (tool == AccessibilityTool.ANNOUNCEMENTS && active.writer != null) {
-                Text("Join code: ${active.id.uppercase()}", color = MintPrimary, fontWeight = FontWeight.Bold)
+                Text(ui.text("Join code: {0}", active.id.uppercase()), color = MintPrimary, fontWeight = FontWeight.Bold)
                 OutlinedButton(onClick = { shareText(context, "SignVision announcements code: ${active.id.uppercase()}") }) {
-                    Text("Share join code")
+                    Text(ui.text("Share join code"))
                 }
             }
             active.shareUrl?.let { url ->
                 Text(when (tool) {
-                    AccessibilityTool.QUEUE -> "Ask staff to scan the QR and call your ticket."
-                    AccessibilityTool.BELL -> "Visitors scan this QR to ring the doorbell."
-                    else -> "Scan on the host’s device to send announcements."
+                    AccessibilityTool.QUEUE -> ui.text("Ask staff to scan the QR and call your ticket.")
+                    AccessibilityTool.BELL -> ui.text("Visitors scan this QR to ring the doorbell.")
+                    else -> ui.text("Scan on the host’s device to send announcements.")
                 }, color = TextSecondary)
                 val qr = remember(url) {
                     val matrix = QRCodeWriter().encode(url, BarcodeFormat.QR_CODE, 416, 416)
@@ -268,18 +271,18 @@ private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionMan
                 }
                 Image(qr, "QR code for ${tool.title}", Modifier.size(196.dp).align(Alignment.CenterHorizontally))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = { shareText(context, url) }) { Text("Share QR link") }
+                    OutlinedButton(onClick = { shareText(context, url) }) { Text(ui.text("Share QR link")) }
                     if (tool == AccessibilityTool.ANNOUNCEMENTS) {
                         TextButton(onClick = {
                             runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(url))) }
                                 .onFailure { status = "No browser available. Share the link to another device." }
-                        }) { Text("Open host page") }
+                        }) { Text(ui.text("Open host page")) }
                     }
                 }
-                Text("The sharing link expires automatically.", color = TextMuted)
+                Text(ui.text("The sharing link expires automatically."), color = TextMuted)
             }
             if (active.writer != null && active.shareUrl == null) {
-                Text("Close this room and create a new one to get its sharing link.", color = TextSecondary)
+                Text(ui.text("Close this room and create a new one to get its sharing link."), color = TextSecondary)
             }
             TextButton(
                 enabled = !busy,
@@ -290,7 +293,7 @@ private fun AccessibilityRoomScreen(tool: AccessibilityTool, session: SessionMan
                         setRoom(null)
                     }
                 }
-            ) { Text(if (active.writer == null) "Leave room" else "Close room") }
+            ) { Text(if (active.writer == null) ui.text("Leave room") else ui.text("Close room")) }
         }
         if (busy) CircularProgressIndicator(Modifier.size(28.dp))
     }
@@ -303,6 +306,7 @@ private fun shareText(context: Context, value: String) {
 
 @Composable
 private fun EmergencyDrill() {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     var step by rememberSaveable { mutableIntStateOf(-1) }
     val steps = listOf(
@@ -314,16 +318,16 @@ private fun EmergencyDrill() {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Text("Emergency Drill Mode", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 24.sp)
-        Text("Practice only. Follow your school or workplace’s drill procedure.", color = TextSecondary)
+        Text(ui.text("Emergency Drill Mode"), color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 24.sp)
+        Text(ui.text("Practice only. Follow your school or workplace’s drill procedure."), color = TextSecondary)
         when {
-            step < 0 -> Button(onClick = { step = 0; accessibilityVibration(context) }) { Text("Start practice drill") }
+            step < 0 -> Button(onClick = { step = 0; accessibilityVibration(context) }) { Text(ui.text("Start practice drill")) }
             step == steps.size -> {
-                Text("Drill complete", color = MintPrimary, fontSize = 26.sp)
-                Button(onClick = { step = -1 }) { Text("Reset") }
+                Text(ui.text("Drill complete"), color = MintPrimary, fontSize = 26.sp)
+                Button(onClick = { step = -1 }) { Text(ui.text("Reset")) }
             }
             else -> {
-                Text("Step ${step + 1} of ${steps.size}", color = MintPrimary)
+                Text(ui.text("Step {0} of {1}", step + 1, steps.size), color = MintPrimary)
                 Icon(
                     imageVector = when (step) {
                         0 -> androidx.compose.material.icons.Icons.Default.Info
@@ -332,11 +336,11 @@ private fun EmergencyDrill() {
                     },
                     contentDescription = null, modifier = Modifier.size(52.dp), tint = MintPrimary
                 )
-                Text(steps[step], color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(ui.text(steps[step]), color = TextPrimary, fontSize = 26.sp, fontWeight = FontWeight.Bold)
                 Button(onClick = { step++; accessibilityVibration(context) }) {
-                    Text(if (step + 1 == steps.size) "Finish drill" else "Next step")
+                    Text(if (step + 1 == steps.size) ui.text("Finish drill") else ui.text("Next step"))
                 }
-                TextButton(onClick = { step = -1 }) { Text("End practice") }
+                TextButton(onClick = { step = -1 }) { Text(ui.text("End practice")) }
             }
         }
     }

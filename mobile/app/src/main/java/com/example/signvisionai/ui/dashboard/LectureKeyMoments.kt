@@ -35,6 +35,7 @@ private data class LectureMoment(val timestamp: Long, val context: List<String>,
 
 @Composable
 internal fun LectureKeyMoments(accountEmail: String?) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
@@ -167,15 +168,15 @@ internal fun LectureKeyMoments(accountEmail: String?) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Lecture Key Moments", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-        Text("Bookmark a caption with nearby context. Saved moments stay on this phone.", color = TextSecondary)
+        Text(ui.text("Lecture Key Moments"), fontSize = 24.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
+        Text(ui.text("Bookmark a caption with nearby context. Saved moments stay on this phone."), color = TextSecondary)
         if (status.isNotBlank()) Text(status, color = TextSecondary)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = {
                 if (listening) stop()
                 else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) begin()
                 else permission.launch(Manifest.permission.RECORD_AUDIO)
-            }) { Text(if (listening) "Stop captions" else "Start captions") }
+            }) { Text(if (listening) ui.text("Stop captions") else ui.text("Start captions")) }
             OutlinedButton(
                 enabled = captions.isNotEmpty() || partial.isNotBlank(),
                 onClick = {
@@ -185,7 +186,7 @@ internal fun LectureKeyMoments(accountEmail: String?) {
                     if (listening) pendingMoments = pendingMoments + timestamp
                     status = "Moment saved."
                 }
-            ) { Text("Bookmark") }
+            ) { Text(ui.text("Bookmark")) }
         }
         Surface(color = SurfaceSlate, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
             Text(
@@ -194,7 +195,7 @@ internal fun LectureKeyMoments(accountEmail: String?) {
                 Modifier.fillMaxWidth().padding(15.dp), color = TextPrimary, fontSize = 18.sp
             )
         }
-        if (moments.isNotEmpty()) Text("Saved moments", color = MintPrimary, fontWeight = FontWeight.Bold)
+        if (moments.isNotEmpty()) Text(ui.text("Saved moments"), color = MintPrimary, fontWeight = FontWeight.Bold)
         moments.forEach { moment ->
             Surface(color = SurfaceSlate, shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp)) {
                 Column(Modifier.fillMaxWidth().padding(13.dp)) {
@@ -202,7 +203,7 @@ internal fun LectureKeyMoments(accountEmail: String?) {
                     TextButton(onClick = {
                         pendingMoments -= moment.timestamp
                         save(moments.filterNot { it.timestamp == moment.timestamp })
-                    }) { Text("Remove bookmark") }
+                    }) { Text(ui.text("Remove bookmark")) }
                 }
             }
         }

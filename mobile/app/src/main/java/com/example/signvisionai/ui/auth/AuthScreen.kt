@@ -52,6 +52,7 @@ import com.example.signvisionai.theme.TextMuted
 import com.example.signvisionai.theme.TextPrimary
 import com.example.signvisionai.theme.TextSecondary
 import com.example.signvisionai.ui.components.SignVisionMark
+import com.example.signvisionai.ui.language.AppLanguageMenu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -61,6 +62,7 @@ fun AuthScreen(
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val sessionManager = remember { SessionManager(context) }
     val scope = rememberCoroutineScope()
@@ -97,8 +99,9 @@ fun AuthScreen(
     ) {
         val availableHeight = maxHeight
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                .heightIn(min = availableHeight).padding(vertical = if (keyboardOpen) 10.dp else 24.dp),
+            modifier = Modifier.fillMaxWidth().padding(top = if (keyboardOpen) 54.dp else 0.dp)
+                .verticalScroll(rememberScrollState())
+                .heightIn(min = (availableHeight - if (keyboardOpen) 54.dp else 0.dp).coerceAtLeast(0.dp)).padding(vertical = if (keyboardOpen) 10.dp else 24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -114,26 +117,21 @@ fun AuthScreen(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     if (!keyboardOpen) {
-                        Box(
-                            modifier = Modifier.size(72.dp)
-                                .clip(RoundedCornerShape(26.dp))
-                                .background(Brush.verticalGradient(listOf(MintTint, SurfaceSlate)))
-                                .border(1.dp, MintPrimary.copy(alpha = 0.30f), RoundedCornerShape(26.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            SignVisionMark(modifier = Modifier.size(84.dp))
-                        }
-                        Spacer(Modifier.height(12.dp))
+                        AuthBrandMark(size = 72.dp, corner = 26.dp)
+                        Spacer(Modifier.height(10.dp))
                         Text("SignVision AI", color = MintPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
-                        text = if (isLoginMode) "Welcome back" else "Create your account",
+                        text = if (isLoginMode) ui.text("Welcome back") else ui.text("Create your account"),
                         color = TextPrimary,
                         fontSize = if (keyboardOpen) 21.sp else 30.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
                     )
+                }
+                if (!keyboardOpen) {
+                    AppLanguageMenu(Modifier.align(Alignment.CenterHorizontally))
                 }
                 Spacer(Modifier.height(if (keyboardOpen) 12.dp else 22.dp))
 
@@ -148,7 +146,7 @@ fun AuthScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = errorMessage!!,
+                            text = ui.text(errorMessage!!),
                             color = TextPrimary,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
@@ -158,11 +156,11 @@ fun AuthScreen(
                 }
 
                 if (!isLoginMode) {
-                    AuthFieldLabel("Full Name")
+                    AuthFieldLabel(ui.text("Full Name"))
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        placeholder = { Text("Enter your full name", color = TextMuted) },
+                        placeholder = { Text(ui.text("Enter your full name"), color = TextMuted) },
                         leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = TextMuted) },
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
@@ -172,7 +170,7 @@ fun AuthScreen(
                     Spacer(modifier = Modifier.height(16.dp))
                 }
 
-                AuthFieldLabel("Email Address")
+                AuthFieldLabel(ui.text("Email Address"))
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
@@ -188,13 +186,13 @@ fun AuthScreen(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
-                AuthFieldLabel("Password")
+                AuthFieldLabel(ui.text("Password"))
                 OutlinedTextField(
                     value = password,
                     onValueChange = { password = it },
                     placeholder = {
                         Text(
-                            text = if (isLoginMode) "Enter your password" else "8+ chars, upper, lower, and number",
+                            text = if (isLoginMode) ui.text("Enter your password") else ui.text("8+ chars, upper, lower, and number"),
                             color = TextMuted
                         )
                     },
@@ -205,7 +203,7 @@ fun AuthScreen(
                         IconButton(onClick = { passwordVisible = !passwordVisible }) {
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-                                contentDescription = if (passwordVisible) "Hide password" else "Show password",
+                                contentDescription = if (passwordVisible) ui.text("Hide password") else ui.text("Show password"),
                                 tint = if (passwordVisible) MintPrimary else TextMuted
                             )
                         }
@@ -219,7 +217,7 @@ fun AuthScreen(
 
                 if (!isLoginMode) {
                     Spacer(modifier = Modifier.height(20.dp))
-                    AuthFieldLabel("Account Profile Type")
+                    AuthFieldLabel(ui.text("Account Profile Type"))
                     val types = listOf(
                         "deaf_user" to "Deaf/Mute User",
                         "student" to "Student/Learner",
@@ -253,7 +251,7 @@ fun AuthScreen(
                                     )
                                 )
                                 Text(
-                                    text = typeLabel,
+                                    text = ui.text(typeLabel),
                                     color = if (selected) TextPrimary else TextSecondary,
                                     fontSize = 14.sp,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
@@ -273,20 +271,20 @@ fun AuthScreen(
                         val trimmedEmail = email.trim().lowercase()
                         val trimmedName = name.trim()
                         if (trimmedEmail.isEmpty() || password.isEmpty() || (!isLoginMode && trimmedName.isEmpty())) {
-                            errorMessage = "Please fill in all details."
+                            errorMessage = ui.text("Please fill in all details.")
                             return@Button
                         }
                         if (!trimmedEmail.contains("@") || !trimmedEmail.contains(".")) {
-                            errorMessage = "Please enter a valid email address."
+                            errorMessage = ui.text("Please enter a valid email address.")
                             return@Button
                         }
                         if (!isLoginMode) {
                             if (password.length < 8) {
-                                errorMessage = "Password must be at least 8 characters."
+                                errorMessage = ui.text("Password must be at least 8 characters.")
                                 return@Button
                             }
                             if (!password.any { it.isUpperCase() } || !password.any { it.isLowerCase() } || !password.any { it.isDigit() }) {
-                                errorMessage = "Password needs uppercase, lowercase, and numeric digits."
+                                errorMessage = ui.text("Password needs uppercase, lowercase, and numeric digits.")
                                 return@Button
                             }
                         }
@@ -354,7 +352,7 @@ fun AuthScreen(
                         )
                     } else {
                         Text(
-                            text = if (isLoginMode) "Sign in" else "Create account",
+                            text = if (isLoginMode) ui.text("Sign in") else ui.text("Create account"),
                             fontWeight = FontWeight.Bold,
                             fontSize = 15.sp,
                             letterSpacing = 0.5.sp
@@ -375,7 +373,7 @@ fun AuthScreen(
                         .heightIn(min = 48.dp)
                 ) {
                     Text(
-                        text = if (isLoginMode) "Don't have an account? Sign Up" else "Already have an account? Login",
+                        text = if (isLoginMode) ui.text("Don't have an account? Sign Up") else ui.text("Already have an account? Login"),
                         color = MintPrimary,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
@@ -383,6 +381,31 @@ fun AuthScreen(
                 }
             }
         }
+        if (keyboardOpen) {
+            AuthBrandMark(
+                size = 44.dp,
+                corner = 14.dp,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 4.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun AuthBrandMark(
+    size: androidx.compose.ui.unit.Dp,
+    corner: androidx.compose.ui.unit.Dp,
+    modifier: Modifier = Modifier
+) {
+    val shape = RoundedCornerShape(corner)
+    Box(
+        modifier = modifier.size(size)
+            .clip(shape)
+            .background(Brush.verticalGradient(listOf(MintTint, SurfaceSlate)))
+            .border(1.dp, MintPrimary.copy(alpha = 0.30f), shape),
+        contentAlignment = Alignment.Center
+    ) {
+        SignVisionMark(modifier = Modifier.size(size))
     }
 }
 

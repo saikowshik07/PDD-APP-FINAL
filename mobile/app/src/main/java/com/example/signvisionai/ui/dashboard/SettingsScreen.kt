@@ -17,6 +17,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.signvisionai.ui.language.AppLanguageMenu
 import com.example.signvisionai.data.api.AccessibilitySettings
 import com.example.signvisionai.data.api.ApiClient
 import com.example.signvisionai.data.api.BackendConnectionMonitor
@@ -43,6 +44,7 @@ fun SettingsScreen(
     sessionManager: SessionManager,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
@@ -92,8 +94,10 @@ fun SettingsScreen(
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
+        AppLanguageMenu()
+
         Text(
-            text = "EMERGENCY SOS CONTACT",
+            text = ui.text("EMERGENCY SOS CONTACT"),
             color = TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -110,7 +114,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Saved contact for WhatsApp SOS (include country code, e.g. +919876543210)",
+                text = ui.text("Saved contact for WhatsApp SOS (include country code, e.g. +919876543210)"),
                 color = TextSecondary,
                 fontSize = captionFontSize
             )
@@ -120,7 +124,7 @@ fun SettingsScreen(
                     emergencyNameInput = it
                     emergencyError = null
                 },
-                label = { Text("Contact Name", color = TextMuted) },
+                label = { Text(ui.text("Contact Name"), color = TextMuted) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -140,7 +144,7 @@ fun SettingsScreen(
                     emergencyPhoneInput = it
                     emergencyError = null
                 },
-                label = { Text("Phone with Country Code (+...)", color = TextMuted) },
+                label = { Text(ui.text("Phone with Country Code (+...)"), color = TextMuted) },
                 singleLine = true,
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth(),
@@ -160,7 +164,7 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Include GPS link in SOS (opt-in)",
+                    text = ui.text("Include GPS link in SOS (opt-in)"),
                     color = TextPrimary,
                     fontSize = captionFontSize,
                     modifier = Modifier.weight(1f)
@@ -212,19 +216,19 @@ fun SettingsScreen(
                         } catch (_: Exception) {
                             // Persisted locally even if offline
                         }
-                        Toast.makeText(context, "Emergency contact saved: $normalized", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, ui.text("Emergency contact saved: {0}", normalized), Toast.LENGTH_SHORT).show()
                     }
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk),
                 shape = RoundedCornerShape(12.dp),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Text("SAVE EMERGENCY CONTACT", fontWeight = FontWeight.Bold)
+                Text(ui.text("SAVE EMERGENCY CONTACT"), fontWeight = FontWeight.Bold)
             }
         }
 
         Text(
-            text = "ACCESSIBILITY & DISPLAY",
+            text = ui.text("ACCESSIBILITY & DISPLAY"),
             color = TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -246,8 +250,8 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(text = "Enlarge Typography Text", color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
-                    Text(text = "Enhances font size visibility across screens", color = TextMuted, fontSize = captionFontSize)
+                    Text(text = ui.text("Enlarge Typography Text"), color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
+                    Text(text = ui.text("Enhances font size visibility across screens"), color = TextMuted, fontSize = captionFontSize)
                 }
                 Switch(
                     checked = largeTextState,
@@ -255,7 +259,7 @@ fun SettingsScreen(
                         largeTextState = value
                         sessionManager.largeText = value
                         syncSettingsWithServer()
-                        Toast.makeText(context, "Accessibility changes saved.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, ui.text("Accessibility changes saved."), Toast.LENGTH_SHORT).show()
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = OnMintInk,
@@ -274,8 +278,8 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(text = "High Contrast Mode", color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
-                    Text(text = "Maximizes color contrast on cards backplanes", color = TextMuted, fontSize = captionFontSize)
+                    Text(text = ui.text("High Contrast Mode"), color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
+                    Text(text = ui.text("Maximizes color contrast on cards backplanes"), color = TextMuted, fontSize = captionFontSize)
                 }
                 Switch(
                     checked = highContrastState,
@@ -283,7 +287,7 @@ fun SettingsScreen(
                         highContrastState = value
                         sessionManager.highContrast = value
                         syncSettingsWithServer()
-                        Toast.makeText(context, "Accessibility changes saved.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, ui.text("Accessibility changes saved."), Toast.LENGTH_SHORT).show()
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = OnMintInk,
@@ -302,8 +306,8 @@ fun SettingsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-                    Text(text = "Voice Assistant (TTS Synthesis)", color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
-                    Text(text = "Speaks translated gestures out loud instantly", color = TextMuted, fontSize = captionFontSize)
+                    Text(text = ui.text("Voice Assistant (TTS Synthesis)"), color = TextPrimary, fontSize = textFontSize, fontWeight = FontWeight.SemiBold)
+                    Text(text = ui.text("Speaks translated gestures out loud instantly"), color = TextMuted, fontSize = captionFontSize)
                 }
                 Switch(
                     checked = voiceAssistantState,
@@ -311,7 +315,7 @@ fun SettingsScreen(
                         voiceAssistantState = value
                         sessionManager.voiceAssistant = value
                         syncSettingsWithServer()
-                        Toast.makeText(context, "Accessibility changes saved.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, ui.text("Accessibility changes saved."), Toast.LENGTH_SHORT).show()
                     },
                     colors = SwitchDefaults.colors(
                         checkedThumbColor = OnMintInk,
@@ -324,7 +328,7 @@ fun SettingsScreen(
         }
 
         Text(
-            text = "BACKEND & CONNECTIVITY",
+            text = ui.text("BACKEND & CONNECTIVITY"),
             color = TextSecondary,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -341,7 +345,7 @@ fun SettingsScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "SUPABASE CONNECTION",
+                text = ui.text("SUPABASE CONNECTION"),
                 color = TextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold
@@ -359,7 +363,7 @@ fun SettingsScreen(
                 colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk),
                 modifier = Modifier.fillMaxWidth().height(48.dp)
             ) {
-                Text(text = "RETRY CONNECTION", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Text(text = ui.text("RETRY CONNECTION"), fontSize = 13.sp, fontWeight = FontWeight.Bold)
             }
         }
     }

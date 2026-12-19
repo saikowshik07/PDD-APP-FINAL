@@ -47,6 +47,7 @@ fun HomeScreen(
     onNavigateToTab: (DashboardTab) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val scope = rememberCoroutineScope()
     var translationHistory by remember { mutableStateOf<List<Translation>>(emptyList()) }
     var isLoadingHistory by remember { mutableStateOf(true) }
@@ -119,13 +120,13 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Hello, ${sessionManager.userName ?: "User"}",
+                        text = ui.text("Hello, {0}", sessionManager.userName ?: "User"),
                         color = TextPrimary,
                         fontSize = headerFontSize,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = formatRoleLabel(sessionManager.userType),
+                        text = ui.text(formatRoleLabel(sessionManager.userType)),
                         color = TextMuted,
                         fontSize = captionFontSize
                     )
@@ -136,7 +137,7 @@ fun HomeScreen(
         // Prominent translation actions
         item {
             Text(
-                text = "TRANSLATE SIGNS",
+                text = ui.text("TRANSLATE SIGNS"),
                 color = TextMuted,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
@@ -204,20 +205,20 @@ fun HomeScreen(
                 Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Emergency SOS",
+                        text = ui.text("Emergency SOS"),
                         color = TextPrimary,
                         fontSize = 15.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "Open emergency draft in WhatsApp",
+                        text = ui.text("Open emergency draft in WhatsApp"),
                         color = TextSecondary,
                         fontSize = captionFontSize
                     )
                 }
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = "Open SOS",
+                    contentDescription = ui.text("Open SOS"),
                     tint = CoralRed,
                     modifier = Modifier.size(20.dp)
                 )
@@ -234,7 +235,7 @@ fun HomeScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "RECENT TRANSLATIONS",
+                    text = ui.text("RECENT TRANSLATIONS"),
                     color = TextMuted,
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -261,7 +262,7 @@ fun HomeScreen(
                         .padding(16.dp)
                 ) {
                     Text(
-                        text = "No translation records yet. Try Sign to Text or Text to Sign above.",
+                        text = ui.text("No translation records yet. Try Sign to Text or Text to Sign above."),
                         color = TextMuted,
                         fontSize = textFontSize
                     )
@@ -339,6 +340,7 @@ private fun PrimaryActionCard(
     subtitleSize: androidx.compose.ui.unit.TextUnit,
     onClick: () -> Unit
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -368,21 +370,21 @@ private fun PrimaryActionCard(
         Spacer(modifier = Modifier.width(16.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = title,
+                text = ui.text(title),
                 color = TextPrimary,
                 fontSize = titleSize,
                 fontWeight = FontWeight.Bold
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = subtitle,
+                text = ui.text(subtitle),
                 color = TextMuted,
                 fontSize = subtitleSize
             )
             Spacer(modifier = Modifier.height(6.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    text = actionLabel,
+                    text = ui.text(actionLabel),
                     color = accentColor,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold

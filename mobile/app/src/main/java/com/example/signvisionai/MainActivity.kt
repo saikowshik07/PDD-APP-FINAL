@@ -10,6 +10,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import com.example.signvisionai.theme.SignVisionAITheme
+import com.example.signvisionai.ui.language.AppLanguageProvider
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -26,7 +27,7 @@ class MainActivity : ComponentActivity() {
                     modifier = Modifier.fillMaxSize(),
                     color = com.example.signvisionai.theme.BgInk
                 ) {
-                    MainNavigation()
+                    AppLanguageProvider { MainNavigation() }
                 }
             }
         }

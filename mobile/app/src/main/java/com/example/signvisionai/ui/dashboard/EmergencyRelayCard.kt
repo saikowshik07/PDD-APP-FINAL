@@ -35,6 +35,7 @@ internal fun EmergencyRelayCard(
     suggestedContact: Contact?,
     onClose: () -> Unit
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val prefs = remember(context) { context.getSharedPreferences("emergency_relay_v1", Context.MODE_PRIVATE) }
     val account = accountEmail.orEmpty().trim().lowercase()
@@ -82,8 +83,8 @@ internal fun EmergencyRelayCard(
             } else {
                 Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.safeDrawing).padding(20.dp)) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        TextButton(onClick = onClose) { Text("Close") }
-                        TextButton(onClick = { editing = true }) { Text("Edit card") }
+                        TextButton(onClick = onClose) { Text(ui.text("Close")) }
+                        TextButton(onClick = { editing = true }) { Text(ui.text("Edit card")) }
                     }
 
                     Column(
@@ -92,13 +93,13 @@ internal fun EmergencyRelayCard(
                         verticalArrangement = Arrangement.spacedBy(18.dp)
                     ) {
                         HorizontalDivider(color = MintPrimary)
-                        Text("Emergency Relay Card", fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MintPrimary)
+                        Text(ui.text("Emergency Relay Card"), fontSize = 16.sp, fontWeight = FontWeight.Bold, color = MintPrimary)
                         Text(message.ifBlank { DEFAULT_MESSAGE }, fontSize = 32.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold)
 
                         if (phone.isNotBlank()) {
                             Card(colors = CardDefaults.cardColors(containerColor = MintTint)) {
                                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                    Text("Emergency contact", color = MintPrimary, fontWeight = FontWeight.Bold)
+                                    Text(ui.text("Emergency contact"), color = MintPrimary, fontWeight = FontWeight.Bold)
                                     if (name.isNotBlank()) Text(name, color = TextPrimary, fontSize = 20.sp)
                                     Text(phone, color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.SemiBold)
                                 }
@@ -107,7 +108,7 @@ internal fun EmergencyRelayCard(
 
                         if (notes.isNotBlank()) {
                             HorizontalDivider(color = MintPrimary)
-                            Text("Medical notes", color = MintPrimary, fontWeight = FontWeight.Bold)
+                            Text(ui.text("Medical notes"), color = MintPrimary, fontWeight = FontWeight.Bold)
                             Text(notes, color = TextPrimary, fontSize = 20.sp, lineHeight = 28.sp)
                         }
                     }
@@ -127,6 +128,7 @@ private fun RelayCardEditor(
     onCancel: () -> Unit,
     onSave: (String, String, String, String) -> Unit
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     var draftMessage by remember { mutableStateOf(message) }
     var draftName by remember { mutableStateOf(name) }
     var draftPhone by remember { mutableStateOf(phone) }
@@ -138,13 +140,13 @@ private fun RelayCardEditor(
             .verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        Text("Edit Emergency Relay Card", fontSize = 24.sp, fontWeight = FontWeight.Bold)
-        Text("Enter only the details you want someone reading your card to see.", color = TextSecondary)
+        Text(ui.text("Edit Emergency Relay Card"), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(ui.text("Enter only the details you want someone reading your card to see."), color = TextSecondary)
         OutlinedTextField(
             value = draftMessage,
             onValueChange = { draftMessage = it.take(240) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Message") },
+            label = { Text(ui.text("Message")) },
             maxLines = 4
         )
         if (suggestedContact != null) {
@@ -152,24 +154,24 @@ private fun RelayCardEditor(
                 draftName = suggestedContact.name.take(80)
                 draftPhone = suggestedContact.phone.take(32)
                 showPhoneError = false
-            }) { Text("Use saved SOS contact") }
+            }) { Text(ui.text("Use saved SOS contact")) }
         }
         OutlinedTextField(
             value = draftName,
             onValueChange = { draftName = it.take(80); showPhoneError = false },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Contact name (optional)") },
+            label = { Text(ui.text("Contact name (optional)")) },
             singleLine = true
         )
         OutlinedTextField(
             value = draftPhone,
             onValueChange = { draftPhone = it.take(32); showPhoneError = false },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Contact number (optional)") },
+            label = { Text(ui.text("Contact number (optional)")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
             isError = showPhoneError,
             supportingText = if (showPhoneError) {
-                { Text("Enter a phone number with its country code, such as +919876543210.") }
+                { Text(ui.text("Enter a phone number with its country code, such as +919876543210.")) }
             } else null,
             singleLine = true
         )
@@ -177,11 +179,11 @@ private fun RelayCardEditor(
             value = draftNotes,
             onValueChange = { draftNotes = it.take(500) },
             modifier = Modifier.fillMaxWidth(),
-            label = { Text("Medical notes (optional)") },
+            label = { Text(ui.text("Medical notes (optional)")) },
             maxLines = 6
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onCancel) { Text("Cancel") }
+            TextButton(onClick = onCancel) { Text(ui.text("Cancel")) }
             Button(onClick = {
                 val normalized = SosHelper.normalizeE164Phone(draftPhone)
                 if (normalized == null && (draftPhone.isNotBlank() || draftName.isNotBlank())) {
@@ -189,7 +191,7 @@ private fun RelayCardEditor(
                 } else {
                     onSave(draftMessage.trim().ifBlank { DEFAULT_MESSAGE }, draftName.trim(), normalized.orEmpty(), draftNotes.trim())
                 }
-            }) { Text("Save card") }
+            }) { Text(ui.text("Save card")) }
         }
     }
 }

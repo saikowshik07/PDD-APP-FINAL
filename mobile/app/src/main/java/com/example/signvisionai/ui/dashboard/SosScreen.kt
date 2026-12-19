@@ -66,13 +66,14 @@ fun SosScreen(
     onOpenEmergencySettings: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     
     var showRelayCard by rememberSaveable { mutableStateOf(false) }
 
     // SOS state
-    var sosStatusMessage by remember { mutableStateOf("Tap SOS to prepare WhatsApp alert for your emergency contact.") }
+    var sosStatusMessage by remember { mutableStateOf(ui.text("Tap SOS to prepare WhatsApp alert for your emergency contact.")) }
     var lastDraftMessage by remember { mutableStateOf<String?>(null) }
     var lastRecipientPhone by remember { mutableStateOf<String?>(null) }
     var lastRecipientName by remember { mutableStateOf<String?>(null) }
@@ -195,7 +196,7 @@ fun SosScreen(
         if (primary == null || validPhone == null) {
             Toast.makeText(
                 context,
-                "No valid emergency contact found. Add a number with country code (e.g. +919876543210).",
+                ui.text("No valid emergency contact found. Add a number with country code (e.g. +919876543210)."),
                 Toast.LENGTH_LONG
             ).show()
             onOpenEmergencySettings()
@@ -205,7 +206,7 @@ fun SosScreen(
         val includeLocation = includeLocationOptIn
         val testMode = isTestMode
         gettingLocation = true
-        if (includeLocation) sosStatusMessage = "Getting your current location…"
+        if (includeLocation) sosStatusMessage = ui.text("Getting your current location…")
         scope.launch {
             try {
                 val location = if (includeLocation) SosHelper.resolveOptInLocation(context) else null
@@ -248,7 +249,7 @@ fun SosScreen(
                     }
                     is SosHelper.WhatsAppLaunchResult.Failed -> {
                         showFallbackActions = true
-                        sosStatusMessage = "Could not open WhatsApp (${result.reason}). Use Copy Message or Open Dialer below."
+                        sosStatusMessage = ui.text("Could not open WhatsApp ({0}). Use Copy Message or Open Dialer below.", result.reason)
                     }
                 }
             } finally {
@@ -271,7 +272,7 @@ fun SosScreen(
         if (primary == null || SosHelper.normalizeE164Phone(primary.phone) == null) {
             Toast.makeText(
                 context,
-                "Please configure a valid emergency contact with country code first.",
+                ui.text("Please configure a valid emergency contact with country code first."),
                 Toast.LENGTH_LONG
             ).show()
             onOpenEmergencySettings()
@@ -292,7 +293,7 @@ fun SosScreen(
     if (showAddDialog) {
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Add Emergency Contact", color = Color.White, fontSize = titleFontSize) },
+            title = { Text(ui.text("Add Emergency Contact"), color = Color.White, fontSize = titleFontSize) },
             text = {
                 Column(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
@@ -301,7 +302,7 @@ fun SosScreen(
                     OutlinedTextField(
                         value = contactName,
                         onValueChange = { contactName = it },
-                        label = { Text("Name", color = Color.Gray) },
+                        label = { Text(ui.text("Name"), color = Color.Gray) },
                         shape = RoundedCornerShape(8.dp),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
                     )
@@ -311,7 +312,7 @@ fun SosScreen(
                             contactPhone = it
                             contactFormError = null
                         },
-                        label = { Text("Phone with Country Code (+91...)", color = Color.Gray) },
+                        label = { Text(ui.text("Phone with Country Code (+91...)"), color = Color.Gray) },
                         shape = RoundedCornerShape(8.dp),
                         colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White)
                     )
@@ -319,7 +320,7 @@ fun SosScreen(
                         Text(text = contactFormError!!, color = Color(0xFFEF4444), fontSize = captionFontSize)
                     }
 
-                    Text("Category:", color = TextPrimary, fontSize = captionFontSize, fontWeight = FontWeight.SemiBold)
+                    Text(ui.text("Category:"), color = TextPrimary, fontSize = captionFontSize, fontWeight = FontWeight.SemiBold)
                     listOf("Family", "Doctor", "Police", "Ambulance").chunked(2).forEach { pair ->
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             pair.forEach { cat ->
@@ -334,7 +335,7 @@ fun SosScreen(
                                         contentColor = if (selected) OnMintInk else TextSecondary
                                     )
                                 ) {
-                                    Text(text = cat, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                    Text(text = ui.text(cat), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                         }
@@ -349,7 +350,7 @@ fun SosScreen(
                             onCheckedChange = { isPriorityContact = it },
                             colors = CheckboxDefaults.colors(checkedColor = CoralRed, checkmarkColor = Color.White)
                         )
-                        Text(text = "Priority SOS Recipient", color = TextPrimary, fontSize = captionFontSize)
+                        Text(text = ui.text("Priority SOS Recipient"), color = TextPrimary, fontSize = captionFontSize)
                     }
                 }
             },
@@ -358,7 +359,7 @@ fun SosScreen(
                     onClick = {
                         val normalized = SosHelper.normalizeE164Phone(contactPhone)
                         if (contactName.isBlank() || normalized == null) {
-                            contactFormError = "Enter name and phone with country code (e.g. +919876543210)."
+                            contactFormError = ui.text("Enter name and phone with country code (e.g. +919876543210).")
                             return@Button
                         }
                         if (isPriorityContact) {
@@ -392,11 +393,11 @@ fun SosScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = MintPrimary, contentColor = OnMintInk)
                 ) {
-                    Text("SAVE", fontWeight = FontWeight.Bold)
+                    Text(ui.text("SAVE"), fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("CANCEL", color = TextMuted) }
+                TextButton(onClick = { showAddDialog = false }) { Text(ui.text("CANCEL"), color = TextMuted) }
             },
             containerColor = SurfaceSlate
         )
@@ -424,7 +425,7 @@ fun SosScreen(
             ) {
                 Icon(Icons.Default.Info, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
-                Text("Show Emergency Relay Card", fontWeight = FontWeight.SemiBold)
+                Text(ui.text("Show Emergency Relay Card"), fontWeight = FontWeight.SemiBold)
             }
         }
 
@@ -452,7 +453,7 @@ fun SosScreen(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "WHATSAPP EMERGENCY SOS",
+                        text = ui.text("WHATSAPP EMERGENCY SOS"),
                         color = CoralRed,
                         fontWeight = FontWeight.Bold,
                         fontSize = captionFontSize,
@@ -461,9 +462,9 @@ fun SosScreen(
 
                     Text(
                         text = if (activeContact != null && activePhone != null) {
-                            "Recipient: ${activeContact.name} ($activePhone)"
+                            ui.text("Recipient: {0} ({1})", activeContact.name, activePhone)
                         } else {
-                            "No valid emergency contact with country code configured"
+                            ui.text("No valid emergency contact with country code configured")
                         },
                         color = if (activePhone != null) TextPrimary else Color(0xFFFBBF24),
                         fontSize = textFontSize,
@@ -499,7 +500,7 @@ fun SosScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("TEST mode prefix ([TEST])", color = TextSecondary, fontSize = captionFontSize)
+                        Text(ui.text("TEST mode prefix ([TEST])"), color = TextSecondary, fontSize = captionFontSize)
                         Switch(
                             checked = isTestMode,
                             onCheckedChange = {
@@ -520,7 +521,7 @@ fun SosScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Include GPS location link (opt-in)", color = TextSecondary, fontSize = captionFontSize, modifier = Modifier.weight(1f).padding(end = 10.dp))
+                        Text(ui.text("Include GPS location link (opt-in)"), color = TextSecondary, fontSize = captionFontSize, modifier = Modifier.weight(1f).padding(end = 10.dp))
                         Switch(
                             checked = includeLocationOptIn,
                             onCheckedChange = {
@@ -538,18 +539,18 @@ fun SosScreen(
 
                     if (includeLocationOptIn && (!deviceLocationEnabled || !preciseLocationGranted)) {
                         Text(
-                            if (!deviceLocationEnabled) "Device location is off. Turn it on to include a map pin."
-                            else "Allow Precise location for a more accurate pin.",
+                            if (!deviceLocationEnabled) ui.text("Device location is off. Turn it on to include a map pin.")
+                            else ui.text("Allow Precise location for a more accurate pin."),
                             color = TextSecondary, fontSize = captionFontSize
                         )
                         TextButton(onClick = {
                             val intent = if (!deviceLocationEnabled) Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
                             else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
                             runCatching { context.startActivity(intent) }.onFailure {
-                                sosStatusMessage = "Open Android Settings to change location access."
+                                sosStatusMessage = ui.text("Open Android Settings to change location access.")
                             }
                         }) {
-                            Text(if (!deviceLocationEnabled) "Open location settings" else "Open app permissions")
+                            Text(if (!deviceLocationEnabled) ui.text("Open location settings") else ui.text("Open app permissions"))
                         }
                     }
 
@@ -560,7 +561,7 @@ fun SosScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.fillMaxWidth().height(48.dp)
                         ) {
-                            Text("SET EMERGENCY CONTACT IN SETTINGS", fontWeight = FontWeight.Bold)
+                            Text(ui.text("SET EMERGENCY CONTACT IN SETTINGS"), fontWeight = FontWeight.Bold)
                         }
                     }
 
@@ -575,7 +576,7 @@ fun SosScreen(
                             verticalArrangement = Arrangement.spacedBy(4.dp)
                         ) {
                             Text(
-                                text = "DRAFT FOR ${lastRecipientName ?: ""} (${lastRecipientPhone ?: ""})",
+                                text = ui.text("DRAFT FOR {0} ({1})", lastRecipientName ?: "", lastRecipientPhone ?: ""),
                                 color = MintPrimary,
                                 fontSize = 10.sp,
                                 fontWeight = FontWeight.Bold
@@ -593,25 +594,25 @@ fun SosScreen(
                                 onClick = {
                                     val msg = lastDraftMessage ?: SosHelper.buildSosMessage(isTestMode, false, null)
                                     SosHelper.copyMessageToClipboard(context, msg)
-                                    Toast.makeText(context, "SOS message copied to clipboard.", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, ui.text("SOS message copied to clipboard."), Toast.LENGTH_SHORT).show()
                                 },
                                 border = androidx.compose.foundation.BorderStroke(1.dp, BorderSlate),
                                 modifier = Modifier.weight(1f)
                             ) {
-                                Text("Copy Message", color = TextPrimary, fontSize = 12.sp)
+                                Text(ui.text("Copy Message"), color = TextPrimary, fontSize = 12.sp)
                             }
                             if (activePhone != null || lastRecipientPhone != null) {
                                 OutlinedButton(
                                     onClick = {
                                         val phone = lastRecipientPhone ?: activePhone!!
                                         if (!SosHelper.openDialer(context, phone)) {
-                                            Toast.makeText(context, "No phone dialer app available.", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, ui.text("No phone dialer app available."), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     border = androidx.compose.foundation.BorderStroke(1.dp, CoralRed.copy(alpha = 0.6f)),
                                     modifier = Modifier.weight(1f)
                                 ) {
-                                    Text("Open Dialer", color = CoralRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                                    Text(ui.text("Open Dialer"), color = CoralRed, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -628,14 +629,14 @@ fun SosScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "SOS RECIPIENT CONTACTS",
+                    text = ui.text("SOS RECIPIENT CONTACTS"),
                     color = TextSecondary,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
                     letterSpacing = 1.sp
                 )
                 IconButton(onClick = { showAddDialog = true }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Contact", tint = MintPrimary)
+                    Icon(Icons.Default.Add, contentDescription = ui.text("Add Contact"), tint = MintPrimary)
                 }
             }
         }
@@ -649,7 +650,7 @@ fun SosScreen(
             }
         } else if (contactList.isEmpty()) {
             item {
-                Text(text = "No safety contacts added yet.", color = TextMuted, fontSize = textFontSize)
+                Text(text = ui.text("No safety contacts added yet."), color = TextMuted, fontSize = textFontSize)
             }
         } else {
             items(contactList) { contact ->
@@ -692,7 +693,7 @@ fun SosScreen(
                                             .border(1.dp, CoralRed.copy(alpha = 0.5f), RoundedCornerShape(4.dp))
                                             .padding(horizontal = 5.dp, vertical = 2.dp)
                                     ) {
-                                        Text(text = "PRIORITY", color = CoralRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                        Text(text = ui.text("PRIORITY"), color = CoralRed, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                                     }
                                 }
                             }
@@ -716,7 +717,7 @@ fun SosScreen(
                             }
                         }
                     ) {
-                        Icon(Icons.Default.Delete, contentDescription = "Delete", tint = TextMuted, modifier = Modifier.size(20.dp))
+                        Icon(Icons.Default.Delete, contentDescription = ui.text("Delete"), tint = TextMuted, modifier = Modifier.size(20.dp))
                     }
                 }
             }

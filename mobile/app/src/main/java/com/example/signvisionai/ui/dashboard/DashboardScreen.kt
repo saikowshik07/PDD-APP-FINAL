@@ -9,6 +9,7 @@ import androidx.compose.material.icons.automirrored.filled.ExitToApp
 import androidx.compose.material.icons.filled.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -50,6 +51,7 @@ fun DashboardScreen(
     initialRoute: String? = null,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
     val sessionManager = remember { SessionManager(context) }
     var currentTab by remember { mutableStateOf(DashboardTab.fromRouteOrDefault(initialRoute)) }
@@ -67,6 +69,24 @@ fun DashboardScreen(
     val navBgColor = if (isHighContrast) Color.Black else SurfaceSlate
     val titleFontSize = if (isLargeFont) 22.sp else 18.sp
     val captionFontSize = if (isLargeFont) 13.sp else 11.sp
+
+    var confirmLogout by rememberSaveable { mutableStateOf(false) }
+    if (confirmLogout) {
+        AlertDialog(
+            onDismissRequest = { confirmLogout = false },
+            title = { Text(ui.text("Log out")) },
+            text = { Text(ui.text("Are you sure you want to log out?")) },
+            confirmButton = {
+                TextButton(onClick = {
+                    confirmLogout = false
+                    onLogout()
+                }) { Text(ui.text("Log out"), color = CoralRed) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmLogout = false }) { Text(ui.text("Stay signed in")) }
+            }
+        )
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets.safeDrawing,
@@ -97,19 +117,19 @@ fun DashboardScreen(
                     },
                     actions = {
                         IconButton(onClick = { currentTab = if (currentTab == DashboardTab.TOOLS) DashboardTab.HOME else DashboardTab.TOOLS }) {
-                            Icon(Icons.Default.Apps, contentDescription = "Accessibility tools", tint = TextMuted)
+                            Icon(Icons.Default.Apps, contentDescription = ui.text("Accessibility tools"), tint = TextMuted)
                         }
                         IconButton(onClick = { currentTab = DashboardTab.SETTINGS }) {
                             Icon(
                                 imageVector = Icons.Default.Settings,
-                                contentDescription = "Settings",
+                                contentDescription = ui.text("Settings"),
                                 tint = if (currentTab == DashboardTab.SETTINGS) MintPrimary else TextMuted
                             )
                         }
-                        IconButton(onClick = onLogout) {
+                        IconButton(onClick = { confirmLogout = true }) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.ExitToApp,
-                                contentDescription = "Logout",
+                                contentDescription = ui.text("Logout"),
                                 tint = CoralRed
                             )
                         }
@@ -134,7 +154,7 @@ fun DashboardScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(64.dp),
+                            .height(if (isLargeFont) 76.dp else 68.dp),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -157,19 +177,22 @@ fun DashboardScreen(
                                     .weight(1f)
                                     .fillMaxHeight()
                                     .clickable { currentTab = tab }
-                                    .padding(vertical = 4.dp)
+                                    .padding(horizontal = 3.dp, vertical = 4.dp)
                             ) {
                                 Icon(
                                     imageVector = tab.icon,
-                                    contentDescription = tab.title,
+                                    contentDescription = ui.text(tab.title),
                                     tint = tint,
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
-                                    text = tab.title,
+                                    text = ui.text(tab.title),
                                     color = if (isSelected) TextPrimary else TextMuted,
                                     fontSize = captionFontSize,
+                                    lineHeight = if (isLargeFont) 17.sp else 14.sp,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                                    maxLines = 2,
                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                                 )
                             }

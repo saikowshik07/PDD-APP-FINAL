@@ -26,6 +26,7 @@ fun WelcomeScreen(
     onGetStartedClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     // Elegant pulsing animation for the core glowing orb
     val infiniteTransition = rememberInfiniteTransition(label = "orb_pulse")
     val pulseScale by infiniteTransition.animateFloat(
@@ -65,7 +66,7 @@ fun WelcomeScreen(
                 .padding(vertical = 48.dp, horizontal = 24.dp)
         ) {
             Text(
-                text = "SIGNVISION AI",
+                text = ui.text("SIGNVISION AI"),
                 color = neonBlue,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
@@ -109,7 +110,7 @@ fun WelcomeScreen(
                 )
                 // Icon simulation text inside
                 Text(
-                    text = "SV",
+                    text = ui.text("SV"),
                     color = Color.White,
                     fontSize = 32.sp,
                     fontWeight = FontWeight.Black,
@@ -134,7 +135,7 @@ fun WelcomeScreen(
                 Spacer(modifier = Modifier.height(12.dp))
                 
                 Text(
-                    text = "A Deep Learning Based Two-Way Sign Language Translator Using Computer Vision & Jetpack Compose",
+                    text = ui.text("A Deep Learning Based Two-Way Sign Language Translator Using Computer Vision & Jetpack Compose"),
                     color = Color.Gray,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.Medium,
@@ -159,7 +160,7 @@ fun WelcomeScreen(
                     .background(Brush.horizontalGradient(colors = listOf(neonBlue, neonPurple)))
             ) {
                 Text(
-                    text = "GET STARTED",
+                    text = ui.text("GET STARTED"),
                     color = Color.White,
                     fontSize = 16.sp,
                     fontWeight = FontWeight.Bold,

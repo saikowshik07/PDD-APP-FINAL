@@ -73,7 +73,6 @@ kotlin {
 }
 
 dependencies {
-  implementation("com.google.zxing:core:3.5.3")
   implementation("androidx.exifinterface:exifinterface:1.3.7")
   val composeBom = platform(libs.androidx.compose.bom)
   implementation(composeBom)

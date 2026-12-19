@@ -1,11 +1,17 @@
 package com.example.signvisionai.ui.dashboard
 
 import android.Manifest
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.net.Uri
 import android.speech.tts.TextToSpeech
+import android.os.Build
 import android.os.SystemClock
+import android.os.VibrationEffect
+import android.os.Vibrator
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -47,6 +53,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
+import androidx.exifinterface.media.ExifInterface
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.Observer
@@ -89,8 +96,7 @@ private val cameraStreamIds = AtomicLong()
 @Composable
 fun SignToTextScreen(
     sessionManager: SessionManager,
-    modifier: Modifier = Modifier,
-    initialFramingGuide: Boolean = false
+    modifier: Modifier = Modifier
 ) {
     val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
     val context = LocalContext.current
@@ -163,7 +169,7 @@ fun SignToTextScreen(
         }
     }
 
-    var showFramingGuide by remember { mutableStateOf(initialFramingGuide) }
+    var showFramingGuide by remember { mutableStateOf(false) }
     var expectedHands by remember { mutableIntStateOf(1) }
     var framingLabel by remember { mutableStateOf(ui.text("Start the camera to check framing.")) }
     var goodFrames by remember { mutableIntStateOf(0) }
@@ -192,7 +198,7 @@ fun SignToTextScreen(
             goodFrames = (goodFrames + 1).coerceAtMost(3)
             if (goodFrames >= 3 && !framingReady) {
                 framingReady = true
-                accessibilityVibration(context, longArrayOf(0, 100))
+                vibrateForFraming(context, longArrayOf(0, 100))
             }
         } else {
             goodFrames = 0
@@ -1207,5 +1213,36 @@ private fun MetricColumn(
         Text(text = label, color = TextMuted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         Spacer(modifier = Modifier.height(2.dp))
         Text(text = value, color = valueColor, fontWeight = FontWeight.Bold, fontSize = valueSize)
+    }
+}
+
+@Suppress("DEPRECATION")
+private fun vibrateForFraming(context: Context, pattern: LongArray) {
+    val vibrator = context.getSystemService(Context.VIBRATOR_SERVICE) as? Vibrator ?: return
+    if (!vibrator.hasVibrator()) return
+    if (Build.VERSION.SDK_INT >= 26) {
+        vibrator.vibrate(VibrationEffect.createWaveform(pattern, -1))
+    } else {
+        vibrator.vibrate(pattern, -1)
+    }
+}
+
+private fun readOrientedPhoto(context: Context, uri: Uri): Bitmap {
+    val resolver = context.contentResolver
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+    require(bounds.outWidth > 0 && bounds.outHeight > 0)
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > 2048) sample *= 2
+    val options = BitmapFactory.Options().apply { inSampleSize = sample }
+    val bitmap = requireNotNull(resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, options) })
+    val exif = runCatching { resolver.openInputStream(uri)?.use(::ExifInterface) }.getOrNull()
+    if (exif == null || (!exif.isFlipped && exif.rotationDegrees == 0)) return bitmap
+    val transform = Matrix().apply {
+        if (exif.isFlipped) postScale(-1f, 1f)
+        postRotate(exif.rotationDegrees.toFloat())
+    }
+    return Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, transform, true).also {
+        if (it !== bitmap) bitmap.recycle()
     }
 }

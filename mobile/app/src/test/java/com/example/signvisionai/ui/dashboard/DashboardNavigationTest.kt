@@ -11,6 +11,7 @@ class DashboardNavigationTest {
         assertEquals(DashboardTab.HOME, DashboardTab.fromRouteOrDefault("LEARNING"))
         assertEquals(DashboardTab.HOME, DashboardTab.fromRouteOrDefault("learning"))
         assertEquals(DashboardTab.HOME, DashboardTab.fromRouteOrDefault("study_hub"))
+        assertEquals(DashboardTab.HOME, DashboardTab.fromRouteOrDefault("TOOLS"))
         assertEquals(DashboardTab.HOME, DashboardTab.fromRouteOrDefault(null))
         assertEquals(DashboardTab.SIGN_TO_TEXT, DashboardTab.fromRouteOrDefault("SIGN_TO_TEXT"))
         assertEquals(DashboardTab.TEXT_TO_SIGN, DashboardTab.fromRouteOrDefault("TEXT_TO_SIGN"))

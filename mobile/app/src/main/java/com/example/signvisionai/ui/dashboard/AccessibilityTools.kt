@@ -45,7 +45,10 @@ private enum class AccessibilityTool(val title: String) {
     BELL("Vibration Doorbell"),
     ANNOUNCEMENTS("Visual Announcements"),
     LECTURE("Lecture Key Moments"),
-    DRILL("Emergency Drill Mode")
+    DRILL("Emergency Drill Mode"),
+    SHOW_WHERE("Show Me Where"),
+    TALK_BATON("Visual Talk Baton"),
+    INSTRUCTIONS("Missed Instruction Replay")
 }
 
 @Composable
@@ -74,6 +77,9 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
             when (tool) {
                 AccessibilityTool.LECTURE -> LectureKeyMoments(session.userEmail)
                 AccessibilityTool.DRILL -> EmergencyDrill()
+                AccessibilityTool.SHOW_WHERE -> ShowMeWhere()
+                AccessibilityTool.TALK_BATON -> VisualTalkBaton()
+                AccessibilityTool.INSTRUCTIONS -> MissedInstructionReplay()
                 else -> AccessibilityRoomScreen(tool, session)
             }
         }

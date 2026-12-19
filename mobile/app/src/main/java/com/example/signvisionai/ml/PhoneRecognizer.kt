@@ -10,7 +10,13 @@ import com.google.mediapipe.tasks.vision.handlandmarker.HandLandmarker
 import com.google.mediapipe.tasks.vision.core.RunningMode
 import kotlin.math.sqrt
 
-internal data class HandFraming(val hands: Int, val nearEdge: Boolean)
+internal data class HandFraming(val hands: Int, val nearEdge: Boolean, val clipped: Boolean = false)
+
+internal fun alphabetFramingIssue(language: String, framing: HandFraming): String? = when {
+    framing.clipped -> "hand_clipped"
+    language.equals("ASL", ignoreCase = true) && framing.hands > 1 -> "extra_hand"
+    else -> null
+}
 
 internal class PhoneRecognizer(context: Context) {
     private val models = listOf("asl", "isl").associateWith { language ->
@@ -45,7 +51,12 @@ internal class PhoneRecognizer(context: Context) {
     ): PredictResponse {
         val start = android.os.SystemClock.elapsedRealtime()
         val model = models[language.lowercase()] ?: return PredictResponse("unsupported")
-        val vector = handFeatures(frame, rotationDegrees, stream, reportFraming) ?: return PredictResponse("no_hand")
+        var framing = HandFraming(0, false)
+        val vector = handFeatures(frame, rotationDegrees, stream) {
+            framing = it
+            reportFraming(it)
+        } ?: return PredictResponse("no_hand")
+        alphabetFramingIssue(language, framing)?.let { return PredictResponse(it) }
         val scores = model.scores(vector)
         val best = scores.indices.maxBy { scores[it] }
         val accepted = scores[best] >= 0.65
@@ -87,7 +98,8 @@ internal class PhoneRecognizer(context: Context) {
             }
             reportFraming(HandFraming(
                 hands = hands.size,
-                nearEdge = hands.any { hand -> hand.any { it.x() !in 0.035f..0.965f || it.y() !in 0.035f..0.965f } }
+                nearEdge = hands.any { hand -> hand.any { it.x() !in 0.035f..0.965f || it.y() !in 0.035f..0.965f } },
+                clipped = hands.any { hand -> hand.any { it.x() !in 0f..1f || it.y() !in 0f..1f } }
             ))
             if (hands.isEmpty()) return null
             val ratio = bitmap.height.toDouble()/bitmap.width

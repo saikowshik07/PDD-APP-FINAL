@@ -71,7 +71,7 @@ internal fun ShowMeWhere() {
         status = ""
         scope.launch {
             try {
-                photo = withContext(Dispatchers.IO) { readGuidePhoto(context, uri) }
+                photo = withContext(Dispatchers.IO) { readOrientedPhoto(context, uri) }
                 mark = null
                 note = ""
                 showing = false
@@ -216,7 +216,7 @@ internal fun ShowMeWhere() {
     }
 }
 
-private fun readGuidePhoto(context: Context, uri: Uri): Bitmap {
+internal fun readOrientedPhoto(context: Context, uri: Uri): Bitmap {
     val resolver = context.contentResolver
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }

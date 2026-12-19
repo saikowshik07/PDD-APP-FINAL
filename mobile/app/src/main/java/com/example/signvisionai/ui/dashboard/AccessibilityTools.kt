@@ -40,20 +40,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import retrofit2.HttpException
 
-private enum class AccessibilityTool(val title: String) {
-    QUEUE("Silent Queue"),
-    BELL("Vibration Doorbell"),
-    ANNOUNCEMENTS("Visual Announcements"),
-    LECTURE("Lecture Key Moments"),
-    DRILL("Emergency Drill Mode"),
-    SHOW_WHERE("Show Me Where"),
-    TALK_BATON("Visual Talk Baton"),
-    INSTRUCTIONS("Missed Instruction Replay"),
-    SAME_PAGE("Same Page")
+private enum class AccessibilityTool(val title: String, val description: String) {
+    QUEUE("Silent Queue", "Get a visual alert when it’s your turn."),
+    BELL("Vibration Doorbell", "Give visitors a QR code they can use to ring."),
+    ANNOUNCEMENTS("Visual Announcements", "Host or join a room for written updates."),
+    LECTURE("Lecture Key Moments", "Bookmark live captions with nearby context."),
+    DRILL("Emergency Drill Mode", "Practice a drill using visual and vibration cues."),
+    SHOW_WHERE("Show Me Where", "Mark a spot on a photo and attach an instruction."),
+    TALK_BATON("Visual Talk Baton", "Show who has the turn in a conversation."),
+    INSTRUCTIONS("Missed Instruction Replay", "Review written instructions one step at a time."),
+    SAME_PAGE("Same Page", "Compare what two people understood and save the agreed details.")
 }
 
 @Composable
-internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> Unit) {
+internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> Unit, openEmergency: () -> Unit) {
     var selected by rememberSaveable { mutableStateOf<AccessibilityTool?>(null) }
     androidx.activity.compose.BackHandler(selected != null) { selected = null }
     val tool = selected
@@ -63,13 +63,24 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text("Accessibility tools", fontSize = 25.sp, fontWeight = FontWeight.Bold, color = TextPrimary)
-            AccessibilityTool.entries.forEach { entry ->
-                OutlinedButton(onClick = { selected = entry }, modifier = Modifier.fillMaxWidth()) {
-                    Text(entry.title, modifier = Modifier.fillMaxWidth())
+            val groups = listOf(
+                "Conversation" to listOf(AccessibilityTool.SAME_PAGE, AccessibilityTool.TALK_BATON,
+                    AccessibilityTool.SHOW_WHERE, AccessibilityTool.INSTRUCTIONS),
+                "Classroom and camera" to listOf(AccessibilityTool.LECTURE),
+                "Everyday alerts" to listOf(AccessibilityTool.QUEUE, AccessibilityTool.BELL, AccessibilityTool.ANNOUNCEMENTS),
+                "Emergency" to listOf(AccessibilityTool.DRILL)
+            )
+            groups.forEach { (heading, entries) ->
+                Text(heading, color = MintPrimary, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 8.dp))
+                entries.forEach { entry ->
+                    ToolEntry(entry.title, entry.description) { selected = entry }
                 }
-            }
-            OutlinedButton(onClick = openCameraGuide, modifier = Modifier.fillMaxWidth()) {
-                Text("Camera Framing Guide", modifier = Modifier.fillMaxWidth())
+                if (entries.contains(AccessibilityTool.DRILL)) {
+                    ToolEntry("Emergency SOS and Relay Card", "Prepare an SOS draft or show your offline emergency card.", openEmergency)
+                }
+                if (entries.contains(AccessibilityTool.LECTURE)) {
+                    ToolEntry("Camera Framing Guide", "Check whether your hands are fully in view.", openCameraGuide)
+                }
             }
         }
     } else {
@@ -85,6 +96,23 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
                 else -> AccessibilityRoomScreen(tool, session)
             }
         }
+    }
+}
+
+@Composable
+private fun ToolEntry(title: String, description: String, onClick: () -> Unit) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth(),
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(13.dp),
+        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 12.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = TextPrimary, fontWeight = FontWeight.SemiBold)
+            Text(description, color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+        }
+        Icon(androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowForward,
+            contentDescription = null, modifier = Modifier.padding(start = 8.dp).size(16.dp))
     }
 }
 

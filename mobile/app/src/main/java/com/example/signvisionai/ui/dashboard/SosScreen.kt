@@ -1,6 +1,17 @@
 package com.example.signvisionai.ui.dashboard
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.location.LocationManager
+import android.net.Uri
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import androidx.core.location.LocationManagerCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import android.speech.tts.TextToSpeech
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -66,6 +77,24 @@ fun SosScreen(
     var lastRecipientPhone by remember { mutableStateOf<String?>(null) }
     var lastRecipientName by remember { mutableStateOf<String?>(null) }
     var showFallbackActions by remember { mutableStateOf(false) }
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val locationManager = remember(context) { context.getSystemService(Context.LOCATION_SERVICE) as? LocationManager }
+    fun precisePermission() = ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
+        PackageManager.PERMISSION_GRANTED
+    fun locationEnabled() = locationManager?.let { LocationManagerCompat.isLocationEnabled(it) } == true
+    var preciseLocationGranted by remember { mutableStateOf(precisePermission()) }
+    var deviceLocationEnabled by remember { mutableStateOf(locationEnabled()) }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                preciseLocationGranted = precisePermission()
+                deviceLocationEnabled = locationEnabled()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     var includeLocationOptIn by remember { mutableStateOf(sessionManager.sosIncludeLocation) }
     var isTestMode by remember { mutableStateOf(sessionManager.sosTestMode) }
 
@@ -183,7 +212,7 @@ fun SosScreen(
                 val locationUrl = location?.url
                 val locationNote = when {
                     location != null -> " Location estimate: ±${location.accuracyMeters} m."
-                    includeLocation -> " Location unavailable. The draft has no map link."
+                    includeLocation -> " No fresh location fix. The draft has no map link. For the next attempt, enable location and move near a window or outdoors."
                     else -> ""
                 }
 
@@ -231,6 +260,8 @@ fun SosScreen(
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { _ ->
+        preciseLocationGranted = precisePermission()
+        deviceLocationEnabled = locationEnabled()
         // Location failure or denial still lets WhatsApp SOS open safely.
         launchWhatsAppSos()
     }
@@ -489,7 +520,7 @@ fun SosScreen(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Include GPS location link (opt-in)", color = TextSecondary, fontSize = captionFontSize)
+                        Text("Include GPS location link (opt-in)", color = TextSecondary, fontSize = captionFontSize, modifier = Modifier.weight(1f).padding(end = 10.dp))
                         Switch(
                             checked = includeLocationOptIn,
                             onCheckedChange = {
@@ -503,6 +534,23 @@ fun SosScreen(
                                 uncheckedTrackColor = SurfaceElevated
                             )
                         )
+                    }
+
+                    if (includeLocationOptIn && (!deviceLocationEnabled || !preciseLocationGranted)) {
+                        Text(
+                            if (!deviceLocationEnabled) "Device location is off. Turn it on to include a map pin."
+                            else "Allow Precise location for a more accurate pin.",
+                            color = TextSecondary, fontSize = captionFontSize
+                        )
+                        TextButton(onClick = {
+                            val intent = if (!deviceLocationEnabled) Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)
+                            else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${context.packageName}"))
+                            runCatching { context.startActivity(intent) }.onFailure {
+                                sosStatusMessage = "Open Android Settings to change location access."
+                            }
+                        }) {
+                            Text(if (!deviceLocationEnabled) "Open location settings" else "Open app permissions")
+                        }
                     }
 
                     if (activePhone == null) {

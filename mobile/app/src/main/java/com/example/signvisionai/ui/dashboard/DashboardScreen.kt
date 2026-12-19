@@ -196,10 +196,14 @@ fun DashboardScreen(
                     sessionManager = sessionManager,
                     initialFramingGuide = launchFramingGuide
                 )
-                DashboardTab.TOOLS -> AccessibilityTools(sessionManager) {
-                    launchFramingGuide = true
-                    currentTab = DashboardTab.SIGN_TO_TEXT
-                }
+                DashboardTab.TOOLS -> AccessibilityTools(
+                    session = sessionManager,
+                    openCameraGuide = {
+                        launchFramingGuide = true
+                        currentTab = DashboardTab.SIGN_TO_TEXT
+                    },
+                    openEmergency = { currentTab = DashboardTab.SOS }
+                )
                 DashboardTab.TEXT_TO_SIGN -> TextToSignScreen(sessionManager = sessionManager)
                 DashboardTab.SOS -> SosScreen(
                     sessionManager = sessionManager,

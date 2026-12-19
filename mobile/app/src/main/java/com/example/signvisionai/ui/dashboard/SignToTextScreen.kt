@@ -3,7 +3,6 @@ package com.example.signvisionai.ui.dashboard
 import android.Manifest
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
-import android.graphics.BitmapFactory
 import android.net.Uri
 import android.speech.tts.TextToSpeech
 import android.os.SystemClock
@@ -32,6 +31,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -84,6 +84,8 @@ import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 
+private val cameraStreamIds = AtomicLong()
+
 @Composable
 fun SignToTextScreen(
     sessionManager: SessionManager,
@@ -119,7 +121,7 @@ fun SignToTextScreen(
     var isErrorStatus by remember { mutableStateOf(false) }
     var confidenceScore by remember { mutableStateOf(0.0) }
     var latencyMs by remember { mutableStateOf(0L) }
-    var transcript by remember { mutableStateOf("") }
+    var transcript by rememberSaveable { mutableStateOf("") }
     var consistencyText by remember { mutableStateOf("0/3") }
     var showDemoSimulator by remember { mutableStateOf(false) }
 
@@ -380,7 +382,8 @@ fun SignToTextScreen(
                         currentPrediction = "--"
                         confidenceScore = 0.0
                         isErrorStatus = false
-                        statusMessage = payload.message ?: "No hand detected in frame."
+                        statusMessage = if (source == "upload") "No hand found. Choose a well-lit photo with the whole hand visible."
+                            else "No hand found. Move into the preview and make sure your fingers are visible."
                     }
                     "low_confidence" -> {
                         activeStabilizer.onPrediction(null, payload.confidence, false)
@@ -388,7 +391,23 @@ fun SignToTextScreen(
                         currentPrediction = "Uncertain"
                         confidenceScore = if (payload.confidence <= 1.0) payload.confidence * 100.0 else payload.confidence
                         isErrorStatus = false
-                        statusMessage = payload.message ?: "Low confidence — hold sign steady."
+                        statusMessage = when {
+                            handFraming?.nearEdge == true -> "Move your hand away from the edge of the frame."
+                            source == "upload" -> "The letter is unclear. Try a closer photo with the hand in focus."
+                            else -> "The letter is unclear. Hold the shape steady in even light and check the ISL or ASL setting."
+                        }
+                    }
+                    "hand_clipped", "extra_hand" -> {
+                        activeStabilizer.onPrediction(null, 0.0, false)
+                        consistencyText = if (source == "upload") "0/1" else "0/3"
+                        currentPrediction = "--"
+                        confidenceScore = 0.0
+                        isErrorStatus = false
+                        statusMessage = if (payload.status == "extra_hand") {
+                            "For ASL fingerspelling, keep only your signing hand in view."
+                        } else {
+                            "Part of your hand is out of frame. Move it toward the center."
+                        }
                     }
                     "model_unavailable" -> {
                         activeStabilizer.reset()
@@ -442,7 +461,8 @@ fun SignToTextScreen(
             pv.previewStreamState.observe(lifecycleOwner, streamObserver)
 
             stabilizer.reset()
-            val activeCamEpoch = cameraEpoch.incrementAndGet()
+            val activeCamEpoch = cameraStreamIds.incrementAndGet()
+            cameraEpoch.set(activeCamEpoch)
             cameraProviderFuture.addListener({
                 if (cancelled) return@addListener
                 try {
@@ -579,7 +599,7 @@ fun SignToTextScreen(
         scope.launch(Dispatchers.IO) {
             try {
                 val frame = try {
-                    context.contentResolver.openInputStream(uri)?.use(BitmapFactory::decodeStream)
+                    readOrientedPhoto(context, uri)
                 } catch (_: Exception) {
                     null
                 }

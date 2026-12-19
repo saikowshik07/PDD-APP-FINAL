@@ -48,7 +48,8 @@ private enum class AccessibilityTool(val title: String) {
     DRILL("Emergency Drill Mode"),
     SHOW_WHERE("Show Me Where"),
     TALK_BATON("Visual Talk Baton"),
-    INSTRUCTIONS("Missed Instruction Replay")
+    INSTRUCTIONS("Missed Instruction Replay"),
+    SAME_PAGE("Same Page")
 }
 
 @Composable
@@ -80,6 +81,7 @@ internal fun AccessibilityTools(session: SessionManager, openCameraGuide: () -> 
                 AccessibilityTool.SHOW_WHERE -> ShowMeWhere()
                 AccessibilityTool.TALK_BATON -> VisualTalkBaton()
                 AccessibilityTool.INSTRUCTIONS -> MissedInstructionReplay()
+                AccessibilityTool.SAME_PAGE -> SamePageScreen(session.userEmail)
                 else -> AccessibilityRoomScreen(tool, session)
             }
         }

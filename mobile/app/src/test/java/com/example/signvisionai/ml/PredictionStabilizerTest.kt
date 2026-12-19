@@ -46,6 +46,28 @@ class PredictionStabilizerTest {
     }
 
     @Test
+    fun doesNotCombineVotesAcrossDifferentSigns() {
+        val stabilizer = PredictionStabilizer()
+        stabilizer.onPrediction("A", 0.9, true, 100L)
+        stabilizer.onPrediction("A", 0.9, true, 200L)
+        stabilizer.onPrediction("S", 0.9, true, 300L)
+        assertNull(stabilizer.onPrediction("A", 0.9, true, 400L).acceptedToken)
+        assertNull(stabilizer.onPrediction("A", 0.9, true, 500L).acceptedToken)
+        assertEquals("A", stabilizer.onPrediction("A", 0.9, true, 600L).acceptedToken)
+    }
+
+    @Test
+    fun losingTheHandDiscardsVotesFromBeforeItLeft() {
+        val stabilizer = PredictionStabilizer()
+        stabilizer.onPrediction("C", 0.9, true, 100L)
+        stabilizer.onPrediction("C", 0.9, true, 200L)
+        stabilizer.onPrediction(null, 0.0, false, 300L, handPresent = false)
+        assertNull(stabilizer.onPrediction("C", 0.9, true, 400L).acceptedToken)
+        assertNull(stabilizer.onPrediction("C", 0.9, true, 500L).acceptedToken)
+        assertEquals("C", stabilizer.onPrediction("C", 0.9, true, 600L).acceptedToken)
+    }
+
+    @Test
     fun appendTokenFormatsLettersAndWordsCleanly() {
         var text = ""
         text = PredictionStabilizer.appendTokenToTranscript(text, "H")

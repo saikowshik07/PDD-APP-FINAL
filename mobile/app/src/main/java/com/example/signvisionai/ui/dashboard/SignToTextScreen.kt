@@ -104,7 +104,6 @@ fun SignToTextScreen(
     val scope = rememberCoroutineScope()
 
     var selectedLanguage by remember { mutableStateOf("ISL") }
-    val activeLanguageState = rememberUpdatedState(selectedLanguage)
     val languageEpoch = remember { AtomicLong(0L) }
     val cameraEpoch = remember { AtomicLong(0L) }
 
@@ -279,10 +278,12 @@ fun SignToTextScreen(
         requestCameraEpoch: Long? = null
     ) {
         var handFraming: HandFraming? = null
-        val started = System.currentTimeMillis()
+        val started = SystemClock.elapsedRealtime()
         val activeStabilizer = if (source == "upload") photoStabilizer else stabilizer
+        val emptyConsistency = if (source == "upload") "0/1" else "0/3"
         fun isCurrent() = requestEpoch == languageEpoch.get() &&
             (requestCameraEpoch == null || requestCameraEpoch == cameraEpoch.get())
+        if (!isCurrent()) return
         if (personalMode) {
             if (source != "camera" || (teaching && captureAt == 0L && !showFramingGuide)) return
             val scheduled = captureAt
@@ -336,7 +337,7 @@ fun SignToTextScreen(
             val payload = withContext(Dispatchers.Default) {
                 ApiClient.phoneRecognizer(sessionManager).predict(requestLanguage, frame, rotationDegrees, requestCameraEpoch) { handFraming = it }
             }
-            val roundTripMs = System.currentTimeMillis() - started
+            val roundTripMs = SystemClock.elapsedRealtime() - started
 
             withContext(Dispatchers.Main) {
                 if (!isCurrent()) {
@@ -385,7 +386,7 @@ fun SignToTextScreen(
                     }
                     "no_hand" -> {
                         activeStabilizer.onPrediction(null, 0.0, false, handPresent = false)
-                        consistencyText = "0/3"
+                        consistencyText = emptyConsistency
                         currentPrediction = "--"
                         confidenceScore = 0.0
                         isErrorStatus = false
@@ -394,7 +395,7 @@ fun SignToTextScreen(
                     }
                     "low_confidence" -> {
                         activeStabilizer.onPrediction(null, payload.confidence, false)
-                        consistencyText = "0/3"
+                        consistencyText = emptyConsistency
                         currentPrediction = "Uncertain"
                         confidenceScore = if (payload.confidence <= 1.0) payload.confidence * 100.0 else payload.confidence
                         isErrorStatus = false
@@ -406,7 +407,7 @@ fun SignToTextScreen(
                     }
                     "hand_clipped", "extra_hand" -> {
                         activeStabilizer.onPrediction(null, 0.0, false)
-                        consistencyText = if (source == "upload") "0/1" else "0/3"
+                        consistencyText = emptyConsistency
                         currentPrediction = "--"
                         confidenceScore = 0.0
                         isErrorStatus = false
@@ -418,7 +419,7 @@ fun SignToTextScreen(
                     }
                     "model_unavailable" -> {
                         activeStabilizer.reset()
-                        consistencyText = "0/3"
+                        consistencyText = emptyConsistency
                         currentPrediction = "Unavailable"
                         confidenceScore = 0.0
                         isErrorStatus = true
@@ -426,7 +427,7 @@ fun SignToTextScreen(
                     }
                     else -> {
                         activeStabilizer.reset()
-                        consistencyText = "0/3"
+                        consistencyText = emptyConsistency
                         currentPrediction = "--"
                         confidenceScore = 0.0
                         isErrorStatus = true
@@ -440,7 +441,7 @@ fun SignToTextScreen(
             android.util.Log.e("SignToText", "On-device recognition failed", error)
             withContext(Dispatchers.Main) {
                 if (!isCurrent()) return@withContext
-                latencyMs = System.currentTimeMillis() - started
+                latencyMs = SystemClock.elapsedRealtime() - started
                 isErrorStatus = true
                 statusMessage = ui.text("On-device recognition failed. Restart the app and try again.")
             }
@@ -517,6 +518,7 @@ fun SignToTextScreen(
                                     if (!isRequestInFlight.compareAndSet(false, true)) {
                                         return@setAnalyzer
                                     }
+                                    val reqEpoch = languageEpoch.get()
                                     val rotationDegrees = imageProxy.imageInfo.rotationDegrees
                                     val frame = try {
                                         val fullFrame = imageProxy.toBitmap()
@@ -536,15 +538,13 @@ fun SignToTextScreen(
                                         return@setAnalyzer
                                     }
                                     val analyzed = analyzedCounter.incrementAndGet()
-                                    val reqLang = activeLanguageState.value
-                                    val reqEpoch = languageEpoch.get()
                                     val reqCamEpoch = activeCamEpoch
                                     scope.launch {
-                                        if (reqCamEpoch != cameraEpoch.get()) return@launch
+                                        if (reqCamEpoch != cameraEpoch.get() || reqEpoch != languageEpoch.get()) return@launch
                                         framesReceivedCount = received
                                         framesAnalyzedCount = analyzed
                                         runPredictionRequest(
-                                            requestLanguage = reqLang,
+                                            requestLanguage = selectedLanguage,
                                             requestEpoch = reqEpoch,
                                             frame = frame,
                                             source = "camera",
@@ -599,7 +599,7 @@ fun SignToTextScreen(
             Toast.makeText(context, ui.text("Inference request already in flight."), Toast.LENGTH_SHORT).show()
             return@rememberLauncherForActivityResult
         }
-        val reqLang = activeLanguageState.value
+        val reqLang = selectedLanguage
         val reqEpoch = languageEpoch.get()
         isErrorStatus = false
         statusMessage = ui.text("Analyzing uploaded {0} image...", reqLang)
@@ -612,12 +612,15 @@ fun SignToTextScreen(
                 }
                 if (frame == null) {
                     withContext(Dispatchers.Main) {
+                        if (reqEpoch != languageEpoch.get()) return@withContext
                         isErrorStatus = true
                         statusMessage = ui.text("Invalid or unreadable image file.")
                     }
                 } else {
                     try {
-                        runPredictionRequest(reqLang, reqEpoch, frame, "upload", rotationDegrees = 0)
+                        withContext(Dispatchers.Main) {
+                            runPredictionRequest(reqLang, reqEpoch, frame, "upload", rotationDegrees = 0)
+                        }
                     } finally {
                         frame.recycle()
                     }
@@ -1155,7 +1158,11 @@ fun SignToTextScreen(
                     }
                     OutlinedButton(
                         onClick = {
+                            languageEpoch.incrementAndGet()
                             transcript = ""
+                            currentPrediction = "--"
+                            confidenceScore = 0.0
+                            statusMessage = ui.text("Show an alphabet handshape.")
                             stabilizer.reset()
                             photoStabilizer.reset()
                             consistencyText = "0/3"

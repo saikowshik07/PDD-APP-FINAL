@@ -27,6 +27,7 @@ class PredictionStabilizer(
         handPresent: Boolean = true
     ): StabilizerResult {
         if (!handPresent) {
+            observations.clear()
             framesWithoutHand++
             if (framesWithoutHand >= requiredConsistentFrames) reset()
         } else {
@@ -41,6 +42,9 @@ class PredictionStabilizer(
             (observations.size >= windowSize || nowMs - observations.first().timeMs > maxObservationAgeMs)
         ) {
             observations.removeFirst()
+        }
+        if (candidate != null && observations.any { it.label != null && it.label != candidate }) {
+            observations.clear()
         }
         observations.addLast(Observation(candidate, nowMs))
         val matches = candidate?.let { letter -> observations.count { it.label == letter } } ?: 0

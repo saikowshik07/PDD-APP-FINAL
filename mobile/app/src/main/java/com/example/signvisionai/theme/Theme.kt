@@ -2,6 +2,9 @@ package com.example.signvisionai.theme
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.Shapes
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.unit.dp
 import androidx.compose.runtime.Composable
 
 private val SignVisionColorScheme = darkColorScheme(
@@ -33,6 +36,14 @@ fun SignVisionAITheme(
     MaterialTheme(
         colorScheme = SignVisionColorScheme,
         typography = Typography,
+        shapes = SignVisionShapes,
         content = content
     )
 }
+
+
+private val SignVisionShapes = Shapes(
+    small = RoundedCornerShape(12.dp),
+    medium = RoundedCornerShape(20.dp),
+    large = RoundedCornerShape(28.dp)
+)

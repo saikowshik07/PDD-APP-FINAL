@@ -2,7 +2,11 @@ package com.example.signvisionai.ui.dashboard
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ExitToApp
@@ -95,21 +99,22 @@ fun DashboardScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            SignVisionMark(modifier = Modifier.size(26.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    text = "SignVision ",
-                                    color = TextPrimary,
-                                    fontSize = titleFontSize,
-                                    fontWeight = FontWeight.Bold
-                                )
-                                Text(
-                                    text = "AI",
-                                    color = MintPrimary,
-                                    fontSize = titleFontSize,
-                                    fontWeight = FontWeight.ExtraBold
-                                )
+                            SignVisionMark(modifier = Modifier.size(28.dp))
+                            val title = when (currentTab) {
+                                DashboardTab.HOME -> "SignVision AI"
+                                DashboardTab.SIGN_TO_TEXT -> ui.text("Sign to Text")
+                                DashboardTab.TEXT_TO_SIGN -> ui.text("Text to Sign")
+                                DashboardTab.SOS -> ui.text("Emergency SOS")
+                                DashboardTab.SETTINGS -> ui.text("Settings")
                             }
+                            Text(
+                                text = title,
+                                color = TextPrimary,
+                                fontSize = titleFontSize,
+                                fontWeight = FontWeight.ExtraBold,
+                                maxLines = 2,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                            )
                         }
                     },
                     actions = {
@@ -139,16 +144,17 @@ fun DashboardScreen(
         bottomBar = {
             Surface(
                 color = navBgColor,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .navigationBarsPadding()
+                shape = RoundedCornerShape(26.dp),
+                border = BorderStroke(1.dp, BorderSlate),
+                modifier = Modifier.fillMaxWidth().navigationBarsPadding()
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
             ) {
                 Column {
-                    HorizontalDivider(thickness = 1.dp, color = BorderSlate)
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(if (isLargeFont) 76.dp else 68.dp),
+                            .heightIn(min = if (isLargeFont) 76.dp else 68.dp)
+                            .selectableGroup(),
                         horizontalArrangement = Arrangement.SpaceAround,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -169,16 +175,19 @@ fun DashboardScreen(
                                 verticalArrangement = Arrangement.Center,
                                 modifier = Modifier
                                     .weight(1f)
-                                    .fillMaxHeight()
-                                    .clickable { currentTab = tab }
-                                    .padding(horizontal = 3.dp, vertical = 4.dp)
+                                    .selectable(selected = isSelected, role = Role.Tab) { currentTab = tab }
+                                    .padding(horizontal = 3.dp, vertical = 7.dp)
                             ) {
-                                Icon(
-                                    imageVector = tab.icon,
-                                    contentDescription = ui.text(tab.title),
-                                    tint = tint,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(
+                                    Modifier.size(width = 48.dp, height = 28.dp)
+                                        .background(
+                                            if (isSelected) activeColor.copy(alpha = 0.17f) else Color.Transparent,
+                                            RoundedCornerShape(20.dp)
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(tab.icon, contentDescription = null, tint = tint, modifier = Modifier.size(19.dp))
+                                }
                                 Spacer(modifier = Modifier.height(3.dp))
                                 Text(
                                     text = ui.text(tab.title),

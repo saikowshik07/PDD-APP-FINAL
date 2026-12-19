@@ -20,7 +20,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import android.app.Activity
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalFocusManager
@@ -40,25 +44,57 @@ import com.example.signvisionai.data.api.LoginRequest
 import com.example.signvisionai.data.api.RegisterRequest
 import com.example.signvisionai.data.api.UserResponse
 import com.example.signvisionai.data.local.SessionManager
-import com.example.signvisionai.theme.BgInk
-import com.example.signvisionai.theme.BorderSlate
-import com.example.signvisionai.theme.CoralRed
-import com.example.signvisionai.theme.CoralSurface
-import com.example.signvisionai.theme.MintPrimary
-import com.example.signvisionai.theme.MintTint
-import com.example.signvisionai.theme.OnMintInk
-import com.example.signvisionai.theme.SurfaceSlate
-import com.example.signvisionai.theme.TextMuted
-import com.example.signvisionai.theme.TextPrimary
-import com.example.signvisionai.theme.TextSecondary
 import com.example.signvisionai.ui.components.SignVisionMark
 import com.example.signvisionai.ui.language.AppLanguageMenu
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private val AuthCard = Color(0xFFFCFAFF)
+private val AuthField = Color(0xFFF4F0FA)
+private val AuthInk = Color(0xFF201633)
+private val AuthMuted = Color(0xFF635675)
+private val AuthAccent = Color(0xFF5735A5)
+private val AuthOutline = Color(0xFFD9CFE8)
+private val AuthHighlight = Color(0xFFE9DFFF)
+private val AuthError = Color(0xFF982B42)
+private val AuthErrorSurface = Color(0xFFFCE8ED)
+private val AuthColorScheme = lightColorScheme(
+    primary = AuthAccent,
+    onPrimary = Color.White,
+    surface = AuthCard,
+    onSurface = AuthInk,
+    onSurfaceVariant = AuthMuted,
+    surfaceVariant = AuthField,
+    outline = AuthOutline,
+    error = AuthError
+)
+
 @Composable
 fun AuthScreen(
+    onAuthSuccess: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val view = LocalView.current
+    val window = (LocalContext.current as? Activity)?.window
+    DisposableEffect(window, view) {
+        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
+        val previousStatus = controller?.isAppearanceLightStatusBars ?: false
+        val previousNavigation = controller?.isAppearanceLightNavigationBars ?: false
+        controller?.isAppearanceLightStatusBars = true
+        controller?.isAppearanceLightNavigationBars = true
+        onDispose {
+            controller?.isAppearanceLightStatusBars = previousStatus
+            controller?.isAppearanceLightNavigationBars = previousNavigation
+        }
+    }
+    MaterialTheme(colorScheme = AuthColorScheme) {
+        AuthForm(onAuthSuccess, modifier)
+    }
+}
+
+@Composable
+private fun AuthForm(
     onAuthSuccess: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -81,13 +117,13 @@ fun AuthScreen(
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val fieldColors = OutlinedTextFieldDefaults.colors(
-        focusedContainerColor = SurfaceSlate,
-        unfocusedContainerColor = SurfaceSlate,
-        focusedTextColor = TextPrimary,
-        unfocusedTextColor = TextPrimary,
-        focusedBorderColor = MintPrimary,
-        unfocusedBorderColor = BorderSlate,
-        cursorColor = MintPrimary
+        focusedContainerColor = AuthField,
+        unfocusedContainerColor = AuthField,
+        focusedTextColor = AuthInk,
+        unfocusedTextColor = AuthInk,
+        focusedBorderColor = AuthAccent,
+        unfocusedBorderColor = AuthOutline,
+        cursorColor = AuthAccent
     )
 
     BoxWithConstraints(
@@ -108,8 +144,8 @@ fun AuthScreen(
             Column(
                 modifier = Modifier.widthIn(max = 420.dp).fillMaxWidth()
                     .clip(RoundedCornerShape(32.dp))
-                    .background(BgInk)
-                    .border(1.dp, BorderSlate, RoundedCornerShape(32.dp))
+                    .background(AuthCard.copy(alpha = 0.97f))
+                    .border(1.dp, AuthOutline, RoundedCornerShape(32.dp))
                     .padding(horizontal = 22.dp, vertical = if (keyboardOpen) 14.dp else 26.dp)
             ) {
                 Column(
@@ -119,12 +155,12 @@ fun AuthScreen(
                     if (!keyboardOpen) {
                         AuthBrandMark(size = 72.dp, corner = 26.dp)
                         Spacer(Modifier.height(10.dp))
-                        Text("SignVision AI", color = MintPrimary, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("SignVision AI", color = AuthAccent, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
                     }
                     Spacer(Modifier.height(6.dp))
                     Text(
                         text = if (isLoginMode) ui.text("Welcome back") else ui.text("Create your account"),
-                        color = TextPrimary,
+                        color = AuthInk,
                         fontSize = if (keyboardOpen) 21.sp else 30.sp,
                         fontWeight = FontWeight.Bold,
                         textAlign = TextAlign.Center
@@ -140,14 +176,14 @@ fun AuthScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(CoralSurface)
-                            .border(1.dp, CoralRed, RoundedCornerShape(10.dp))
+                            .background(AuthErrorSurface)
+                            .border(1.dp, AuthError, RoundedCornerShape(10.dp))
                             .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
                             text = ui.text(errorMessage!!),
-                            color = TextPrimary,
+                            color = AuthInk,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -160,8 +196,8 @@ fun AuthScreen(
                     OutlinedTextField(
                         value = name,
                         onValueChange = { name = it },
-                        placeholder = { Text(ui.text("Enter your full name"), color = TextMuted) },
-                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = TextMuted) },
+                        placeholder = { Text(ui.text("Enter your full name"), color = AuthMuted) },
+                        leadingIcon = { Icon(Icons.Default.Person, contentDescription = null, tint = AuthMuted) },
                         shape = RoundedCornerShape(16.dp),
                         singleLine = true,
                         colors = fieldColors,
@@ -174,8 +210,8 @@ fun AuthScreen(
                 OutlinedTextField(
                     value = email,
                     onValueChange = { email = it },
-                    placeholder = { Text("you@example.com", color = TextMuted) },
-                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = TextMuted) },
+                    placeholder = { Text("you@example.com", color = AuthMuted) },
+                    leadingIcon = { Icon(Icons.Default.Email, contentDescription = null, tint = AuthMuted) },
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
@@ -193,10 +229,10 @@ fun AuthScreen(
                     placeholder = {
                         Text(
                             text = if (isLoginMode) ui.text("Enter your password") else ui.text("8+ chars, upper, lower, and number"),
-                            color = TextMuted
+                            color = AuthMuted
                         )
                     },
-                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = TextMuted) },
+                    leadingIcon = { Icon(Icons.Default.Lock, contentDescription = null, tint = AuthMuted) },
                     shape = RoundedCornerShape(16.dp),
                     singleLine = true,
                     trailingIcon = {
@@ -204,7 +240,7 @@ fun AuthScreen(
                             Icon(
                                 imageVector = if (passwordVisible) Icons.Default.VisibilityOff else Icons.Default.Visibility,
                                 contentDescription = if (passwordVisible) ui.text("Hide password") else ui.text("Show password"),
-                                tint = if (passwordVisible) MintPrimary else TextMuted
+                                tint = if (passwordVisible) AuthAccent else AuthMuted
                             )
                         }
                     },
@@ -233,10 +269,10 @@ fun AuthScreen(
                                     .fillMaxWidth()
                                     .heightIn(min = 48.dp)
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(if (selected) MintTint else SurfaceSlate)
+                                    .background(if (selected) AuthHighlight else AuthField)
                                     .border(
                                         width = if (selected) 1.5.dp else 1.dp,
-                                        color = if (selected) MintPrimary else BorderSlate,
+                                        color = if (selected) AuthAccent else AuthOutline,
                                         shape = RoundedCornerShape(16.dp)
                                     )
                                     .clickable { selectedUserType = typeVal }
@@ -246,13 +282,13 @@ fun AuthScreen(
                                     selected = selected,
                                     onClick = { selectedUserType = typeVal },
                                     colors = RadioButtonDefaults.colors(
-                                        selectedColor = MintPrimary,
-                                        unselectedColor = TextMuted
+                                        selectedColor = AuthAccent,
+                                        unselectedColor = AuthMuted
                                     )
                                 )
                                 Text(
                                     text = ui.text(typeLabel),
-                                    color = if (selected) TextPrimary else TextSecondary,
+                                    color = if (selected) AuthInk else AuthMuted,
                                     fontSize = 14.sp,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                                 )
@@ -333,12 +369,12 @@ fun AuthScreen(
                         }
                     },
                     enabled = !isLoading,
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(28.dp),
                     colors = ButtonDefaults.buttonColors(
-                        containerColor = MintPrimary,
-                        contentColor = OnMintInk,
-                        disabledContainerColor = MintPrimary.copy(alpha = 0.55f),
-                        disabledContentColor = OnMintInk
+                        containerColor = AuthAccent,
+                        contentColor = Color.White,
+                        disabledContainerColor = AuthAccent.copy(alpha = 0.55f),
+                        disabledContentColor = Color.White
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -346,7 +382,7 @@ fun AuthScreen(
                 ) {
                     if (isLoading) {
                         CircularProgressIndicator(
-                            color = OnMintInk,
+                            color = Color.White,
                             strokeWidth = 2.5.dp,
                             modifier = Modifier.size(22.dp)
                         )
@@ -374,7 +410,7 @@ fun AuthScreen(
                 ) {
                     Text(
                         text = if (isLoginMode) ui.text("Don't have an account? Sign Up") else ui.text("Already have an account? Login"),
-                        color = MintPrimary,
+                        color = AuthAccent,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -401,8 +437,8 @@ private fun AuthBrandMark(
     Box(
         modifier = modifier.size(size)
             .clip(shape)
-            .background(Brush.verticalGradient(listOf(MintTint, SurfaceSlate)))
-            .border(1.dp, MintPrimary.copy(alpha = 0.30f), shape),
+            .background(Brush.verticalGradient(listOf(Color(0xFF292047), Color(0xFF3C2C66))))
+            .border(1.dp, AuthAccent.copy(alpha = 0.30f), shape),
         contentAlignment = Alignment.Center
     ) {
         SignVisionMark(modifier = Modifier.size(size))
@@ -413,7 +449,7 @@ private fun AuthBrandMark(
 private fun AuthFieldLabel(label: String) {
     Text(
         text = label,
-        color = TextSecondary,
+        color = AuthMuted,
         fontSize = 13.sp,
         fontWeight = FontWeight.SemiBold,
         modifier = Modifier.padding(bottom = 6.dp)

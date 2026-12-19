@@ -1,5 +1,6 @@
 package com.example.signvisionai.ui.dashboard
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -18,7 +19,10 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -41,6 +45,7 @@ import com.example.signvisionai.theme.TextSecondary
 import kotlinx.coroutines.launch
 import java.util.Locale
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     sessionManager: SessionManager,
@@ -56,7 +61,7 @@ fun HomeScreen(
     val isLargeFont = sessionManager.largeText
 
     val cardBg = if (isHighContrast) Color.Black else SurfaceSlate
-    val headerFontSize = if (isLargeFont) 25.sp else 21.sp
+    val headerFontSize = if (isLargeFont) 32.sp else 28.sp
     val sectionFontSize = if (isLargeFont) 19.sp else 16.sp
     val textFontSize = if (isLargeFont) 17.sp else 14.sp
     val captionFontSize = if (isLargeFont) 14.sp else 12.sp
@@ -146,32 +151,40 @@ fun HomeScreen(
         }
 
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                PrimaryActionCard(
-                    title = "Sign to Text",
-                    subtitle = "Live ISL & ASL camera recognition",
-                    actionLabel = "Open Camera",
-                    icon = Icons.Default.Videocam,
-                    accentColor = MintPrimary,
-                    iconBg = MintTint,
-                    cardBg = cardBg,
-                    titleSize = sectionFontSize,
-                    subtitleSize = captionFontSize,
-                    onClick = { onNavigateToTab(DashboardTab.SIGN_TO_TEXT) }
-                )
-
-                PrimaryActionCard(
-                    title = "Text to Sign",
-                    subtitle = "ISL & ASL sign reference player",
-                    actionLabel = "Open Translator",
-                    icon = Icons.Default.PanTool,
-                    accentColor = SecondaryBlue,
-                    iconBg = SurfaceSlate,
-                    cardBg = cardBg,
-                    titleSize = sectionFontSize,
-                    subtitleSize = captionFontSize,
-                    onClick = { onNavigateToTab(DashboardTab.TEXT_TO_SIGN) }
-                )
+            val fontScale = LocalDensity.current.fontScale
+            BoxWithConstraints {
+                val sideBySide = maxWidth >= 328.dp && fontScale <= 1.15f && !isLargeFont
+                FlowRow(
+                    maxItemsInEachRow = if (sideBySide) 2 else 1,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    val tileModifier = if (sideBySide) Modifier.weight(1f) else Modifier.fillMaxWidth()
+                    PrimaryActionCard(
+                        title = "Sign to Text",
+                        subtitle = "Live ISL & ASL camera recognition",
+                        actionLabel = "Open Camera",
+                        icon = Icons.Default.Videocam,
+                        accentColor = if (isHighContrast) MintPrimary else Color(0xFF143A35),
+                        cardBg = if (isHighContrast) Color.Black else Color(0xFFAAE9D5),
+                        titleSize = sectionFontSize,
+                        subtitleSize = captionFontSize,
+                        modifier = tileModifier,
+                        onClick = { onNavigateToTab(DashboardTab.SIGN_TO_TEXT) }
+                    )
+                    PrimaryActionCard(
+                        title = "Text to Sign",
+                        subtitle = "ISL & ASL sign reference player",
+                        actionLabel = "Open Translator",
+                        icon = Icons.Default.PanTool,
+                        accentColor = if (isHighContrast) SecondaryBlue else Color(0xFF36205E),
+                        cardBg = if (isHighContrast) Color.Black else Color(0xFFD9C7FF),
+                        titleSize = sectionFontSize,
+                        subtitleSize = captionFontSize,
+                        modifier = tileModifier,
+                        onClick = { onNavigateToTab(DashboardTab.TEXT_TO_SIGN) }
+                    )
+                }
             }
         }
 
@@ -334,68 +347,47 @@ private fun PrimaryActionCard(
     actionLabel: String,
     icon: ImageVector,
     accentColor: Color,
-    iconBg: Color,
     cardBg: Color,
     titleSize: androidx.compose.ui.unit.TextUnit,
     subtitleSize: androidx.compose.ui.unit.TextUnit,
+    modifier: Modifier,
     onClick: () -> Unit
 ) {
     val ui = com.example.signvisionai.ui.language.LocalAppStrings.current
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = 84.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(cardBg)
-            .border(1.dp, BorderSlate, RoundedCornerShape(16.dp))
-            .clickable { onClick() }
-            .padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically
+    val shape = RoundedCornerShape(26.dp)
+    Surface(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = 182.dp),
+        shape = shape,
+        color = cardBg,
+        contentColor = accentColor,
+        border = androidx.compose.foundation.BorderStroke(1.dp, accentColor.copy(alpha = 0.25f))
     ) {
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(iconBg)
-                .border(1.dp, accentColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = accentColor,
-                modifier = Modifier.size(26.dp)
-            )
-        }
-        Spacer(modifier = Modifier.width(16.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = ui.text(title),
-                color = TextPrimary,
-                fontSize = titleSize,
-                fontWeight = FontWeight.Bold
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = ui.text(subtitle),
-                color = TextMuted,
-                fontSize = subtitleSize
-            )
-            Spacer(modifier = Modifier.height(6.dp))
+        Column(Modifier.padding(16.dp)) {
+            Box(Modifier.fillMaxWidth().height(64.dp), contentAlignment = Alignment.Center) {
+                Canvas(Modifier.matchParentSize()) {
+                    val center = Offset(size.width / 2, size.height / 2)
+                    for (radius in listOf(21.dp, 30.dp)) {
+                        drawCircle(accentColor.copy(alpha = 0.19f), radius.toPx(), center, style = Stroke(1.dp.toPx()))
+                    }
+                    drawCircle(accentColor.copy(alpha = 0.55f), 2.5.dp.toPx(), center + Offset(28.dp.toPx(), -10.dp.toPx()))
+                    drawCircle(accentColor.copy(alpha = 0.40f), 2.dp.toPx(), center + Offset(-23.dp.toPx(), 19.dp.toPx()))
+                }
+                Box(
+                    Modifier.size(40.dp).background(accentColor.copy(alpha = 0.13f), RoundedCornerShape(14.dp)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(24.dp))
+                }
+            }
+            Spacer(Modifier.height(10.dp))
+            Text(ui.text(title), fontSize = titleSize, fontWeight = FontWeight.ExtraBold)
+            Spacer(Modifier.height(4.dp))
+            Text(ui.text(subtitle), fontSize = subtitleSize, lineHeight = subtitleSize * 1.3f)
+            Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = ui.text(actionLabel),
-                    color = accentColor,
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.Bold
-                )
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.ArrowForward,
-                    contentDescription = null,
-                    tint = accentColor,
-                    modifier = Modifier.size(14.dp)
-                )
+                Text(ui.text(actionLabel), Modifier.weight(1f), fontSize = subtitleSize, fontWeight = FontWeight.Bold)
+                Icon(Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
             }
         }
     }

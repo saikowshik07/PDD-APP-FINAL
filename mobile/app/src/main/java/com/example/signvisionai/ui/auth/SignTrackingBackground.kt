@@ -12,9 +12,6 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
-import com.example.signvisionai.theme.BgInk
-import com.example.signvisionai.theme.MintPrimary
-import com.example.signvisionai.theme.MintTint
 
 // A stylized landmark diagram. Each finger is a chain of tracked joints.
 private val fingers = listOf(
@@ -26,12 +23,12 @@ private val fingers = listOf(
 )
 
 internal fun Modifier.signTrackingBackground(showArtwork: Boolean): Modifier = drawWithCache {
-    val base = Brush.verticalGradient(listOf(BgInk, MintTint, BgInk))
+    val base = Brush.verticalGradient(listOf(Color(0xFFE8DFFF), Color(0xFFF9F5FF), Color(0xFFE0F6F3)))
     if (!showArtwork || size.minDimension <= 0f) {
         onDrawBehind { drawRect(base) }
     } else {
-        val mint = MintPrimary
-        val blue = Color(0xFF6DAAFF)
+        val mint = Color(0xFF6A48AA)
+        val blue = Color(0xFF217D87)
         val top = Offset(size.width * .50f, size.height * .095f)
         val bottom = Offset(size.width * .50f, size.height * .893f)
         val unit = minOf(size.width / 360f, size.height / 690f)
